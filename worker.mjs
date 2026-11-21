@@ -82,10 +82,20 @@ function classLabels(rows) {
   const official = new Map(active.filter(row => row.kind === 'official').map(row => [row.id, row]));
   const students = active.filter(row => row.kind === 'student');
   const ordered = [...officialGroups.map(group => official.get(group.id)).filter(Boolean), ...students];
-  const counts = new Map();
+  // Once a class has formed, reserve its number even if it later reopens.
+  const reserved = new Map();
+  for (const row of rows) if (row.fixed_number != null) {
+    if (!reserved.has(row.language)) reserved.set(row.language, new Set());
+    reserved.get(row.language).add(Number(row.fixed_number));
+  }
   return new Map(ordered.map(row => {
-    const number = (counts.get(row.language) ?? 0) + 1;
-    counts.set(row.language, number);
+    if (!reserved.has(row.language)) reserved.set(row.language, new Set());
+    const used = reserved.get(row.language);
+    let number = row.fixed_number == null ? 1 : Number(row.fixed_number);
+    if (row.fixed_number == null) {
+      while (used.has(number)) number++;
+      used.add(number);
+    }
     return [row.id, {
       number,
       name: row.language + classOrdinal(number) + '班',
@@ -96,9 +106,44 @@ function classLabels(rows) {
 
 const groupName = (row, labels) => labels.get(row.id)?.name ?? (row.language + ' ' + taughtLevel(row) + ' 班');
 
+// One atomic statement chooses and freezes numbers from the same DB snapshot.
+// Both the SQL and classLabels use official-list order, then student row order.
+const freezeClassNumbersSQL = `
+  WITH RECURSIVE
+  official AS (SELECT value AS id, CAST(key AS INTEGER) AS position FROM json_each(?)),
+  sequence(number) AS (
+    SELECT 1 UNION ALL SELECT number + 1 FROM sequence
+    WHERE number < (SELECT count(*) + COALESCE(MAX(fixed_number), 0) FROM groups)
+  ),
+  pending AS (
+    SELECT g.id, g.language, g.filled_at, g.capacity,
+      (SELECT count(*) FROM seats WHERE group_id = g.id) AS occupied,
+      row_number() OVER (PARTITION BY g.language ORDER BY
+        CASE WHEN g.kind = 'official' THEN 0 ELSE 1 END, o.position, g.rowid) AS position
+    FROM groups g LEFT JOIN official o ON o.id = g.id
+    WHERE g.cancelled_at IS NULL AND g.fixed_number IS NULL
+      AND (g.kind = 'student' OR o.id IS NOT NULL)
+  ),
+  available AS (
+    SELECT languages.language, sequence.number,
+      row_number() OVER (PARTITION BY languages.language ORDER BY sequence.number) AS position
+    FROM (SELECT DISTINCT language FROM pending) languages CROSS JOIN sequence
+    WHERE NOT EXISTS (SELECT 1 FROM groups g WHERE g.language = languages.language
+      AND g.fixed_number = sequence.number)
+  ),
+  assignments AS (
+    SELECT p.id, a.number FROM pending p JOIN available a
+      ON a.language = p.language AND a.position = p.position
+    WHERE p.filled_at IS NOT NULL OR p.occupied >= p.capacity OR p.id = ?
+  )
+  UPDATE groups SET fixed_number = (SELECT number FROM assignments WHERE id = groups.id)
+  WHERE id IN (SELECT id FROM assignments) AND fixed_number IS NULL
+`;
 async function readClassLabels(db) {
+  await db.prepare(freezeClassNumbersSQL)
+    .bind(JSON.stringify(officialGroups.map(group => group.id)), speakingFiveId).run();
   const { results } = await db.prepare(
-    'SELECT id, kind, language FROM groups WHERE cancelled_at IS NULL ORDER BY rowid'
+    'SELECT id, kind, language, cancelled_at, fixed_number FROM groups ORDER BY rowid'
   ).all();
   return classLabels(results);
 }
@@ -396,6 +441,8 @@ async function api(request, env, url) {
     return importMasterInformation(request, env, url);
   }
   await importOfficialGroups(env.DB);
+  // Freeze current formed/locked names before any leave, cancellation or resize.
+  const stableLabels = await readClassLabels(env.DB);
   await cancelEmptyGroups(env.DB);
   await resizeFrenchTen(env.DB);
   await transferGermanFour(env.DB);
@@ -407,15 +454,14 @@ async function api(request, env, url) {
   await env.DB.prepare(
     "UPDATE groups SET cancelled_at = ? WHERE id = ? AND kind = 'student' AND cancelled_at IS NULL"
   ).bind(Date.now(), '00cbb959-cc67-4406-b1ce-d7415882d1fd').run();
-  let labels;
-  const getClassLabels = () => labels ??= readClassLabels(env.DB);
+  const getClassLabels = async () => stableLabels;
   if (request.method === 'GET' && url.pathname === '/api/school-groups') {
     const { results } = await env.DB.prepare(`
       SELECT g.id, g.kind, g.language, g.level, g.schedule, g.capacity, g.filled_at, g.rowid AS art_order,
         (SELECT count(*) FROM seats WHERE group_id = g.id) AS occupied
       FROM groups g WHERE g.cancelled_at IS NULL ORDER BY g.rowid
     `).all();
-    const labels = classLabels(results);
+    const labels = stableLabels;
     return reply({ groups: results.filter(activeGroup).map(row => ({
       id: row.id, language: row.language, level: taughtLevel(row),
       code: labels.get(row.id)?.code, number: labels.get(row.id)?.number,
@@ -437,7 +483,7 @@ async function api(request, env, url) {
       WHERE g.cancelled_at IS NULL AND (? OR g.kind IN ('official','student')) ORDER BY g.rowid
     `).bind(visitor, profileOwner, Number(admin)).all();
     const visible = results.filter(row => admin || activeGroup(row));
-    const names = classLabels(results);
+    const names = stableLabels;
     const groups = await Promise.all(visible.map(async row => ({
       ...await describeGroup(env.DB, row, names),
       illustrations: classIllustrations(row),
@@ -694,7 +740,7 @@ async function api(request, env, url) {
       if(duplicate) return reply({message:'相同科目、等级、人数和时间的「'+groupName(duplicate, await getClassLabels())+'」还有名额，请先加入；满员后可再发起相同班级。',groupId:duplicate.id},409,headers);
       return problem(await conflictMessage(env.DB,visitor,wechat,schedule,getClassLabels) || '未能发起班级，请刷新后重试。',409);
     }
-    const name = (await getClassLabels()).get(id).name;
+    const name = (await readClassLabels(env.DB)).get(id).name;
     return reply({ok:true,id,name,capacity},201,headers);
   }
 

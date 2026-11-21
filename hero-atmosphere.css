@@ -1,42 +1,36 @@
-/* Broad soft green light, with one defined auroral ribbon. */
+/* Green auroral curtains and pinpoints above the open side of the illustration. */
 .hero-aurora {
   position: absolute;
   inset: 0 auto auto 0;
-  width: 68%;
-  height: 95%;
-  opacity: .75;
+  width: 61%;
+  opacity: .52;
+  height: 76%;
   pointer-events: none;
   overflow: hidden;
-  mask-image: linear-gradient(90deg, #000 52%, transparent);
+  mask-image: linear-gradient(90deg, #000 58%, transparent);
 }
 .hero-aurora::before, .hero-aurora::after {
   content: "";
   position: absolute;
-  pointer-events: none;
-}
-.hero-aurora::before {
-  inset: -32% -12% -10% -20%;
-  background:
-    radial-gradient(ellipse at 19% 20%, #57dca44f, transparent 66%),
-    radial-gradient(ellipse at 46% 35%, #3cc79138, transparent 60%),
-    radial-gradient(ellipse at 10% 65%, #358c8b21, transparent 57%);
-  filter: blur(18px);
-  animation: aurora-glow 45s ease-in-out infinite alternate;
+  width: 115%;
+  height: 75%;
+  top: -32%;
+  left: -20%;
+  border-radius: 0 0 50% 45%;
+  border-bottom: 10px solid #54e9a56b;
+  box-shadow: 0 8px 18px #3fdb9670, inset 0 -16px 22px #53eb9338;
+  filter: blur(8px);
+  transform: rotate(-14deg);
+  animation: aurora-flow 34s ease-in-out infinite alternate;
 }
 .hero-aurora::after {
-  width: 110%;
-  height: 62%;
-  left: -20%;
-  top: -27%;
-  border-radius: 0 0 50% 45%;
-  border-bottom: 9px solid #69edb65e;
-  box-shadow: 0 7px 18px #44d99b4a, inset 0 -12px 20px #53eb9328;
-  filter: blur(6px);
-  transform: rotate(-14deg);
-  animation: aurora-flow 38s ease-in-out infinite alternate;
-}
-@keyframes aurora-glow {
-  to { transform: translate(2%, 3%) scale(1.04); opacity: .82; }
+  width: 95%;
+  left: -26%;
+  top: -14%;
+  opacity: .55;
+  border-bottom-width: 7px;
+  animation-duration: 47s;
+  animation-direction: alternate-reverse;
 }
 .hero-pinpoints {
   position: absolute;
@@ -65,9 +59,30 @@
   position: absolute;
   width: 3px;
   height: 3px;
-  background: #f5f6e7;
+  margin: -1.5px;
+  background: #fffdf0;
   border-radius: 50%;
-  box-shadow: 0 0 5px #d5efff80;
+  box-shadow: 0 0 5px 1px #d5efff90;
+  animation: constellation-twinkle 6.8s ease-in-out infinite;
+}
+.hero-sagittarius i::before, .hero-sagittarius i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(transparent, #fffdefe0, transparent);
+  border-radius: 50%;
+  width: 1px;
+  height: 9px;
+}
+.hero-sagittarius i::after { transform: translate(-50%, -50%) rotate(90deg); height: 7px; }
+.hero-sagittarius i:nth-of-type(3n+1) { animation-delay: -2.1s; animation-duration: 7.9s; }
+.hero-sagittarius i:nth-of-type(3n+2) { animation-delay: -4.8s; animation-duration: 6.3s; }
+.hero-sagittarius i:nth-of-type(4n) { animation-delay: -3.4s; animation-duration: 8.7s; }
+@keyframes constellation-twinkle {
+  0%, 100% { opacity: .42; transform: scale(.78); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 .hero-sagittarius span {
   position: absolute;
@@ -79,7 +94,7 @@
   to { transform: translate(2%, 4%) rotate(-8deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-aurora::before, .hero-aurora::after { animation: none; }
+  .hero-aurora::before, .hero-aurora::after, .hero-sagittarius i { animation: none; }
 }
 html[lang="ar"] .hero-atmosphere {
   position: absolute;
