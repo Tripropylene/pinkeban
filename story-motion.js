@@ -239,3 +239,16 @@ function startScarfWind(mirrored = false) {
   image.src = '/assets/storybook-hero.webp';
 }
 
+
+
+// Full classes still cooling off precede locked classes, then lock time ascends.
+function compareLockSchedule(a, b) {
+  const now = Date.now();
+  const first = a.lockAt ?? Infinity;
+  const second = b.lockAt ?? Infinity;
+  const firstLocked = first <= now;
+  const secondLocked = second <= now;
+  return Number(firstLocked) - Number(secondLocked) ||
+    first - second ||
+    String(a.id).localeCompare(String(b.id));
+}
