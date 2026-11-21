@@ -157,7 +157,16 @@ profileForm.addEventListener('submit', async event => {
     byId('profile-continue').hidden = !pendingProfileAction;
     await displayProfileCode();
   } catch (error) {
-    byId('profile-status').textContent = error.message;
+    const existingWechat = typeof error.message === 'string' && error.message.includes('这个微信号已有资料');
+    if (existingWechat) {
+      byId('profile-status').textContent = '这个微信号已有学员资料。为保护原有报名，请先使用原私密管理码找回身份，再修改联系方式。如果没有管理码，请联系组织者人工核对；不要重新注册或改用其他微信号。';
+      const recovery = byId('profile-recovery');
+      recovery.open = true;
+      byId('profile-recovery-status').textContent = '已有资料不会被覆盖。请输入以前保存的私密管理码；如果没有管理码，请联系组织者进行身份核对。';
+      recovery.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    } else {
+      byId('profile-status').textContent = error.message;
+    }
   } finally {
     submit.disabled = false;
   }
