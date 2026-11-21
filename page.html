@@ -525,6 +525,21 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 .member-count span { font-size: 13px; }
 .actions { gap: 5px; }
 .actions button { min-height: 42px; font-size: 14px; padding: 9px 12px; }
+body[data-page="home"] .card .bottom .actions {
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+}
+body[data-page="home"] .card .bottom .actions > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 .actions button.primary:disabled { background: #eee9db; color: #7e704e; border-color: #eee9db; opacity: 1; box-shadow: none; }
 .lookup-panel { border-radius: 24px; padding: 28px; }
 dialog { background: #fffefb; border-radius: 25px; padding: 28px; }
