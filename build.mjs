@@ -11,11 +11,13 @@ const rulesTranslations = Object.fromEntries([
   ...enrollmentQuestions.flat(2),
 ]);
 
+const heroAtmosphereCSS = readFileSync('hero-atmosphere.css', 'utf8');
 const timelineCSS = readFileSync('class-timeline.css', 'utf8');
 const timelineMotion = readFileSync('class-timeline-motion.js', 'utf8');
 const addClassTimeline = (html, locales, closeLabel) => html
   .replace('/* CLASS_TIMELINE_MOTION */', () => timelineMotion)
   .replace('/* CLASS_TIMELINE_CSS */', () => timelineCSS)
+  .replace('/* HERO_ATMOSPHERE_CSS */', () => heroAtmosphereCSS)
   .replace('<!-- CLASS_TIMELINE_DIALOG -->', () => classTimelineDialog(closeLabel))
   .replace('<!-- CLASS_TIMELINE_TEMPLATES -->', () => classTimelineTemplates(locales));
 
