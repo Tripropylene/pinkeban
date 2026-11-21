@@ -766,6 +766,10 @@ body[data-page="home"] #interface-language { grid-column: 2; grid-row: 1; }
 body[data-page="home"] .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 body[data-page="home"] .filters .course-field { display: block; }
 .filter-actions { padding: 0 16px 14px; }
+.filter-actions:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+.quick-match-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.quick-match-hint span[aria-hidden] { margin-inline-end: 5px; }
+.filter-actions #open-quick-match { flex-shrink: 0; }
 .filter-actions button { min-height: 44px; }
 #home-menu { position: relative; grid-column: 3; grid-row: 1; z-index: 6; }
 #home-menu > summary {
@@ -889,6 +893,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   </div>
   <div class="filter-actions" hidden>
     <button id="open-quick-match" type="button"><span class="quick-match-icon" aria-hidden="true">⚡︎</span><span>快速拼班</span></button>
+    <p class="quick-match-hint"><span aria-hidden="true">←</span><span>查看自己的协调方案</span></p>
   </div>
   </details>
   </div>
@@ -1396,14 +1401,15 @@ function renderComments(comments, append = false) {
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   for (const comment of comments) {
+    if (comment.deleted) continue;
     const item = el('li', undefined, 'discussion-item');
     const heading = el('div', undefined, 'discussion-heading');
-    heading.append(el('strong', comment.deleted ? '评论已删除' : comment.nickname, comment.deleted ? '' : 'user-content'));
+    heading.append(el('strong', comment.nickname, 'user-content'));
     if (comment.sourceClass && !comment.deleted) heading.append(el('span', comment.sourceClass, 'discussion-badge'));
     if (comment.creator && !comment.deleted) heading.append(el('span', '发起人', 'discussion-badge'));
     heading.append(el('time', format.format(comment.createdAt), 'discussion-date'));
     item.append(heading);
-    if (comment.parentId) item.append(el('p', '回复 ' + (comment.replyTo || '同学'), 'discussion-context'));
+    if (comment.parentId && comment.replyTo) item.append(el('p', '回复 ' + comment.replyTo, 'discussion-context'));
     if (!comment.deleted) {
       item.append(el('p', comment.body, 'discussion-body'));
       const actions = el('div', undefined, 'discussion-actions');
@@ -1861,6 +1867,7 @@ const englishLabels = {
 '⚡ 快速拼班':'⚡ Quick match',
 '快速拼班和语种筛选':'Quick match and language filters',
 '快速拼班':'Quick match',
+'查看自己的协调方案':'View your coordination options',
 '报名信息':'Registration details',
 '请输入报名昵称、英文名或微信 ID':'Enter your registered nickname, English name or WeChat ID',
 '请输入报名昵称、英文名或微信 ID。':'Enter your registered nickname, English name or WeChat ID.',

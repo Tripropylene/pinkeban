@@ -250,7 +250,7 @@ async function discussion(db, action, data, visitor, admin, headers) {
         p.nickname AS reply_to, p.deleted_at AS parent_deleted
       FROM group_comments c JOIN groups g ON g.id = c.group_id
       LEFT JOIN group_comments p ON p.id = c.parent_id AND p.group_id = c.group_id
-      WHERE c.group_id = ? AND (? = 0 OR c.rowid < ?) ORDER BY c.rowid DESC LIMIT 41
+      WHERE c.group_id = ? AND c.deleted_at IS NULL AND (? = 0 OR c.rowid < ?) ORDER BY c.rowid DESC LIMIT 41
     `).bind(owner, data.id, after, after).all();
     const page = results.slice(0, 40);
     const sourceGroupId = member && member.group_id !== data.id ? member.group_id : null;
@@ -266,7 +266,7 @@ async function discussion(db, action, data, visitor, admin, headers) {
         id: c.id, nickname: c.deleted_at ? '' : c.nickname,
         sourceClass: c.deleted_at ? null : sourceClass(c.source_group_id),
         body: c.deleted_at ? '' : c.body, parentId: c.parent_id,
-        replyTo: c.parent_deleted ? '已删除评论' : c.reply_to,
+        replyTo: c.parent_deleted ? null : c.reply_to,
         createdAt: c.created_at, deleted: c.deleted_at != null,
         creator: Boolean(c.creator), canDelete: !c.deleted_at && Boolean(c.own || admin),
       })),
