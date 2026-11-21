@@ -831,6 +831,41 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   body[data-page="home"] .filters .course-field { grid-column: 1 / -1; }
   html[lang="en"] .home-menu-actions > a { max-width: none; font-size: 14px; }
 }
+/* Soft light in the open left side of the homepage illustration. */
+.hero-aurora {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 66%;
+  pointer-events: none;
+  opacity: .68;
+  mask-image: linear-gradient(90deg, #000 65%, transparent);
+}
+.hero-aurora::before, .hero-aurora::after {
+  content: "";
+  position: absolute;
+  inset: -12% -10%;
+  border-radius: 50%;
+  filter: blur(20px);
+  background:
+    radial-gradient(ellipse at 27% 61%, #b4d9f24d, transparent 42%),
+    radial-gradient(ellipse at 55% 34%, #8c81da42, transparent 48%),
+    radial-gradient(ellipse at 21% 25%, #58cebb30, transparent 40%);
+  transform: rotate(-24deg);
+  animation: aurora-flow 32s ease-in-out infinite alternate;
+}
+.hero-aurora::after {
+  inset: 10% -7%;
+  opacity: .65;
+  background: linear-gradient(155deg, transparent 32%, #b2d4ed26 45%, #b4a1df38 49%, #76cdbd20 54%, transparent 65%);
+  animation-duration: 43s;
+  animation-direction: alternate-reverse;
+}
+@keyframes aurora-flow {
+  to { transform: translate(3%, -4%) rotate(-18deg) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-aurora::before, .hero-aurora::after { animation: none; }
+}
 </style>
 </head>
 <body>
@@ -842,6 +877,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
       <div class="home-menu-actions"></div>
     </details></nav>
     <div class="hero">
+      <div class="hero-aurora" aria-hidden="true"></div>
       <canvas class="hero-wind" aria-hidden="true" hidden></canvas>
       <div class="hero-sky" aria-hidden="true" hidden>
       </div>
@@ -1231,6 +1267,15 @@ setInterval(() => {
   document.querySelectorAll('.card[data-lock-at]').forEach(updateCardLock);
 }, 1000);
 
+function matchesClassStatus(group, status) {
+  const remaining = group.capacity - group.occupied;
+  return !status ||
+    (status === 'formed' && remaining <= 0) ||
+    (status === 'locked' && group.lockAt != null && Date.now() >= group.lockAt) ||
+    (status === 'open' && remaining > 0) ||
+    remaining === Number(status);
+}
+
 function render() {
   const target = byId('cards');
   if (adminPage && !admin) {
@@ -1250,21 +1295,21 @@ function render() {
   const classStatus = byId('class-status-filter').value;
   const capacity = byId('capacity-filter').value;
   const frequency = Number(byId('frequency-filter').value);
-  const visible = adminPage ? groups : groups.filter(group => {
-    const remaining = group.capacity - group.occupied;
-    const matchesStatus = !classStatus ||
-      (classStatus === 'formed' && remaining <= 0) ||
-      (classStatus === 'locked' && group.lockAt != null && Date.now() >= group.lockAt) ||
-      (classStatus === 'open' && remaining > 0) ||
-      remaining === Number(classStatus);
+  const matchingFilters = adminPage ? groups : groups.filter(group => {
     const matchesCapacity = !capacity ||
       (capacity === '6-9' && group.capacity > 5 && group.capacity < 10) ||
       group.capacity === Number(capacity);
     return (!language || group.language === language) &&
-      (!level || group.level === level) && matchesStatus && matchesCapacity &&
+      (!level || group.level === level) && matchesCapacity &&
       (!frequency || group.schedule.length === frequency) &&
       group.schedule.some(slot => (!day || slot.day === day) && (!time || slot.start + '–' + slot.end === time));
   });
+  const statusSelect = byId('class-status-filter');
+  for (const [value, label] of [['formed', '已成班'], ['locked', '已锁班']]) {
+    const count = matchingFilters.filter(group => matchesClassStatus(group, value)).length;
+    statusSelect.querySelector('option[value="' + value + '"]').textContent = label + ' · ' + count;
+  }
+  const visible = adminPage ? matchingFilters : matchingFilters.filter(group => matchesClassStatus(group, classStatus));
   byId('result-count').textContent = '共 ' + visible.length + ' 个班级';
   cardObserver?.disconnect();
   target.replaceChildren(...(visible.length ? visible.sort(adminPage ? compareClasses : compareRecruitingClasses).map(card) : [el('p',
@@ -2126,6 +2171,8 @@ function englishClassNumber(value) {
 }
 function englishText(value) {
   const trimmed = value.trim();
+  const statusCount = trimmed.match(/^(已成班|已锁班) · (\d+)$/);
+  if (statusCount) return value.replace(trimmed, englishLabels[statusCount[1]] + ' · ' + statusCount[2]);
   const classCount = trimmed.match(/^共 (\d+) 个班级$/);
   if (classCount) return value.replace(trimmed,classCount[1] + ' classes');
   if (englishLabels[trimmed]) return value.replace(trimmed, englishLabels[trimmed]);

@@ -192,19 +192,28 @@ function refreshOptions() {
     if ([...select.options].some(item=>item.value===value)) select.value=value;
   }
 }
+function matchesSchoolStatus(group, status) {
+  const state = stateOf(group);
+  const remaining = group.capacity - group.occupied;
+  return !status || state === status ||
+    (status === 'full' && state === 'locked') ||
+    (remaining > 0 && String(remaining) === status);
+}
 function render() {
   const filter = Object.fromEntries(['language','state','level','size','frequency','day','time'].map(key=>[key,byId(key).value]));
-  const visible = groups.filter(group=>{
-    const remaining = group.capacity-group.occupied;
-    const state = stateOf(group);
+  const matchingFilters = groups.filter(group=>{
     if (filter.language && group.language!==filter.language) return false;
     if (filter.level && group.level!==filter.level) return false;
-    if (filter.state && !([state,...(state==='locked'?['full']:[])].includes(filter.state)) && !(remaining>0 && String(remaining)===filter.state)) return false;
     if (filter.size==='6-9' && !(group.capacity>=6 && group.capacity<=9)) return false;
     if (filter.size && filter.size!=='6-9' && group.capacity!==Number(filter.size)) return false;
     if (filter.frequency && group.schedule.length!==Number(filter.frequency)) return false;
     return group.slots.some(slot=>(filter.day==='' || slot.day===Number(filter.day)) && (!filter.time || slot.range===filter.time));
   });
+  for (const [value, label] of [['full', 'مكتمل العدد'], ['locked', 'مقفل']]) {
+    const count = matchingFilters.filter(group => matchesSchoolStatus(group, value)).length;
+    byId('state').querySelector('option[value="' + value + '"]').textContent = label + ' · ' + count;
+  }
+  const visible = matchingFilters.filter(group => matchesSchoolStatus(group, filter.state));
   byId('stat-all').textContent = groups.length;
   byId('stat-full').textContent = groups.filter(group=>group.occupied>=group.capacity).length;
   byId('stat-open').textContent = groups.filter(group=>stateOf(group)==='open').length;
