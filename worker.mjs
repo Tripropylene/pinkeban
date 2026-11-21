@@ -98,6 +98,7 @@ function classLabels(rows) {
     }
     return [row.id, {
       number,
+      lockNumber: classLocked(row) && row.lock_number != null ? String(row.lock_number).padStart(3, '0') : null,
       name: row.language + classOrdinal(number) + '班',
       code: 'LC-' + codePrefixes[row.language] + '-' + String(number).padStart(2, '0'),
     }];
@@ -139,11 +140,30 @@ const freezeClassNumbersSQL = `
   UPDATE groups SET fixed_number = (SELECT number FROM assignments WHERE id = groups.id)
   WHERE id IN (SELECT id FROM assignments) AND fixed_number IS NULL
 `;
+// Permanent global serials are allocated only after a class locks. Keeping the
+// registry separate from groups preserves serials when a class is reopened or removed.
+const assignLockedNumbersSQL = `
+  INSERT INTO group_lock_numbers (group_id, locked_at)
+  SELECT g.id, CASE WHEN g.id = ? THEN ? ELSE g.filled_at + ? END AS lock_time
+  FROM groups g
+  WHERE g.cancelled_at IS NULL
+    AND (g.kind = 'student' OR g.id IN (SELECT value FROM json_each(?)))
+    AND NOT EXISTS (SELECT 1 FROM group_lock_numbers n WHERE n.group_id = g.id)
+    AND (CASE WHEN g.id = ? THEN ? ELSE g.filled_at + ? END) <= ?
+  ORDER BY lock_time, g.created_at, g.id
+`;
 async function readClassLabels(db) {
+  await db.prepare(assignLockedNumbersSQL).bind(
+    speakingFiveId, speakingFiveLockAt, classLockDelay,
+    JSON.stringify(officialGroups.map(group => group.id)),
+    speakingFiveId, speakingFiveLockAt, classLockDelay, Date.now()
+  ).run();
   await db.prepare(freezeClassNumbersSQL)
     .bind(JSON.stringify(officialGroups.map(group => group.id)), speakingFiveId).run();
   const { results } = await db.prepare(
-    'SELECT id, kind, language, cancelled_at, fixed_number FROM groups ORDER BY rowid'
+    `SELECT g.id, g.kind, g.language, g.cancelled_at, g.fixed_number, g.filled_at,
+      n.number AS lock_number FROM groups g
+      LEFT JOIN group_lock_numbers n ON n.group_id = g.id ORDER BY g.rowid`
   ).all();
   return classLabels(results);
 }
@@ -465,6 +485,7 @@ async function api(request, env, url) {
     return reply({ groups: results.filter(activeGroup).map(row => ({
       id: row.id, language: row.language, level: taughtLevel(row),
       code: labels.get(row.id)?.code, number: labels.get(row.id)?.number,
+      lockNumber: labels.get(row.id)?.lockNumber ?? null,
       illustrations: classIllustrations(row),
       schedule: JSON.parse(row.schedule), capacity: Number(row.capacity), occupied: Number(row.occupied),
       lockAt: groupLockAt(row),

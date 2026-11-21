@@ -231,7 +231,7 @@ function render() {
     card.id = 'school-' + group.id;
     const state = stateOf(group);
     const top = node('div','','card-top');
-    top.append(node('span',stateLabel(state),'badge '+state),node('bdi',group.code||'','code'));
+    top.append(node('span',stateLabel(state),'badge '+state));
     const heading = node('div','','card-heading');
     heading.append(node('h3',(languages[group.language]||group.language)+' · الفصل '+group.number));
     const illustration = node('div','','class-illustration');
@@ -246,6 +246,9 @@ function render() {
     card.append(top,heading);
     const level = node('p','المستوى ','level');
     level.append(node('bdi',group.level==='零基础'?'مبتدئ':group.level));
+    if (state === 'locked' && group.lockNumber) {
+      level.append(document.createTextNode(' · '), node('bdi',group.lockNumber,'code'));
+    }
     card.append(level,node('p',group.schedule.length+' حصص أسبوعيًا','frequency'));
     const slots = node('div','','slots');
     for (const slot of group.slots) {

@@ -1149,7 +1149,10 @@ function card(group, { canEditNote = false, showManagementHelp = false, manageme
   top.append(el('span', group.language, 'tag'), el('span', '每周 ' + group.schedule.length + ' 次 · 满员 ' + group.capacity + ' 人', 'frequency'));
   const details = el('div', undefined, 'class-level');
   const levelSuffix = group.language === '雅思' ? ' 分目标班' : group.level === '零基础' ? '' : ' 级';
-  details.append(el('span', group.level + levelSuffix), el('span', group.code || '', 'class-code'));
+  details.append(el('span', group.level + levelSuffix));
+  if (group.lockNumber && group.lockAt != null && group.lockAt <= Date.now()) {
+    details.append(el('bdi', group.lockNumber, 'class-code'));
+  }
   const title = el('h3', group.name || group.language + '班');
   if (!adminPage && group.illustrations?.length) {
     const heading = el('div', undefined, 'card-heading');

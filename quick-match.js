@@ -101,7 +101,7 @@ function matchScheduleDifference(source, target, difference) {
 }
 
 function matchGroupTitle(group) {
-  return [group.code, group.name, group.level].filter(Boolean).join(' · ');
+  return [group.name, group.level].filter(Boolean).join(' · ');
 }
 
 function goToMatchGroup(id, discussion = false) {
