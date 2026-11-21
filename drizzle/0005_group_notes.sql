@@ -1,0 +1,4 @@
+CREATE TABLE group_notes (
+  group_id TEXT PRIMARY KEY NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  note TEXT NOT NULL
+);

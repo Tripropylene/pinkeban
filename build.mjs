@@ -1,0 +1,38 @@
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+import { enrollmentRules, enrollmentQuestions } from './enrollment-rules.mjs';
+
+const rulesMarkup = enrollmentRules.map(([title, body]) =>
+  '<li><strong>' + title + '</strong>　' + body + '</li>'
+).join('');
+const rulesTranslations = Object.fromEntries([
+  ...enrollmentRules.flatMap(([title,body,titleEn,bodyEn]) => [[title,titleEn],[body,bodyEn]]),
+  ...enrollmentQuestions.flat(2),
+]);
+
+const page = readFileSync('page.html', 'utf8')
+  .replace('/* QUICK_MATCH_UI */', () => readFileSync('quick-match.js', 'utf8'))
+  .replace('/* SHARED_STORY_MOTION */', () => readFileSync('story-motion.js', 'utf8'))
+  .replace('/* STUDENT_PROFILE_UI */', readFileSync('profile-ui.js', 'utf8'))
+  .replace('/* ENROLLMENT_RULES_UI */', () => readFileSync('enrollment-rules-ui.js', 'utf8'))
+  .replace('<!-- ENROLLMENT_RULES -->', () => rulesMarkup)
+  .replace('/* ENROLLMENT_RULES_TRANSLATIONS */', () => JSON.stringify(rulesTranslations).slice(1, -1) + ',');
+const officialGroups = readFileSync('official-groups.mjs', 'utf8');
+const cardArt = readFileSync('card-art.mjs', 'utf8');
+const siteImages = Object.fromEntries(readdirSync('assets')
+  .filter(name => /^(?:storybook-hero|class-toys|prince-play-[a-z]+|class-illustrations|prince-follower(?:-[a-z]+)?)\.webp$/.test(name))
+  .map(name => ['/assets/' + name, readFileSync('assets/' + name).toString('base64')]));
+const worker = readFileSync('worker.mjs', 'utf8');
+const profiles = readFileSync('profiles.mjs', 'utf8');
+const profileImport = readFileSync('profile-import.mjs', 'utf8');
+const enrollmentConsent = readFileSync('enrollment-consent.mjs', 'utf8');
+const schoolPage = readFileSync('school.html', 'utf8')
+  .replace('/* SHARED_STORY_MOTION */', () => readFileSync('story-motion.js', 'utf8'))
+  .replace('/* SHARED_STORY_CSS */', () => readFileSync('story-motion.css', 'utf8'));
+mkdirSync('dist/server', { recursive: true });
+writeFileSync('dist/server/index.js',
+  'const page = ' + JSON.stringify(page) + ';\n' +
+  'const schoolPage = ' + JSON.stringify(schoolPage) + ';\n' +
+  'const siteImages = ' + JSON.stringify(siteImages) + ';\n' +
+  'const enrollmentQuestionBank = ' + JSON.stringify(enrollmentQuestions) + ';\n' +
+  officialGroups + '\n' + cardArt + '\n' + profiles + '\n' + profileImport + '\n' + enrollmentConsent + '\n' + worker);
