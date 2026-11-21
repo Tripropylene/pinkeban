@@ -13,54 +13,78 @@
 .language-switch a[aria-current="page"] { font-weight:800; }
 @media(max-width:520px) { header { gap:8px; }.brand { font-size:15px; }.language-switch a { font-size:12px; padding:0 4px; } }
 
-.hero { min-height:290px; display:flex; align-items:center; isolation:isolate; padding:34px 40px; background:#132442; }
+.hero { min-height:270px; display:flex; align-items:center; isolation:isolate; padding:28px 40px; background:#132442; }
 .hero:before { content:''; position:absolute; inset:0; z-index:-2; background:url('/assets/storybook-hero.webp') no-repeat right bottom / auto 100%; transform:scaleX(-1); }
 .hero:after { content:''; inset:0; font-size:0; z-index:-1; background:linear-gradient(270deg,#121f3e 0%,#121f3ee8 28%,#121f3e00 70%); }
-.hero-copy { max-width:58%; }
-.hero h1 { font-size:clamp(27px,3.4vw,43px); line-height:1.45; }
-.hero p { font-size:15px; }
-.timezone { margin-top:18px; color:var(--ink); border-color:var(--line); background:var(--surface); font-size:14px; }
-.timezone strong { color:var(--green); }
+.header-actions { display:flex; align-items:center; gap:6px; }
+.school-menu { position:relative; z-index:6; }
+.school-menu > summary {
+  display:grid; place-items:center; width:44px; height:44px;
+  cursor:pointer; list-style:none; border:1px solid var(--line);
+  border-radius:12px; background:var(--surface);
+}
+.school-menu > summary::-webkit-details-marker { display:none; }
+.school-menu[open] > summary, .school-menu button:hover { background:#eef2eb; }
+.school-menu > summary:focus-visible { outline:3px solid #b99c56; outline-offset:3px; }
+.menu-bars { width:17px; height:2px; border-radius:2px; background:currentColor; box-shadow:0 -5px 0,0 5px 0; }
+.school-menu-actions {
+  position:absolute; inset-block-start:calc(100% + 7px); inset-inline-end:0;
+  width:min(238px,calc(100vw - 24px)); padding:5px;
+  border:1px solid var(--line); border-radius:14px; background:var(--surface);
+  box-shadow:0 9px 22px #13244224;
+}
+.school-menu-actions button {
+  display:block; width:100%; padding:8px 11px; border:0;
+  text-align:start; background:transparent; font-size:14px;
+}
 .card-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; margin-bottom:10px; }
 .class-illustration { position:relative; width:70px; aspect-ratio:1; background:#fbf4e8; border-radius:15px; }
 .class-illustration span { position:absolute; inset:0; border-radius:inherit; background:url('/assets/class-toys.webp') no-repeat; background-size:400% 400%; background-position:var(--art-x) var(--art-y); }
 .class-illustration > :first-child:not(:only-child) { inset:0 33% 33% 0; transform:rotate(-7deg); }
 .class-illustration > :nth-child(2) { inset:33% 0 0 33%; transform:rotate(7deg); }
-@media(max-width:520px) { .hero { min-height:250px; padding:25px 23px; }.hero-copy { max-width:63%; }.hero h1 { font-size:27px; }.hero p { font-size:13px; }.class-illustration { width:66px; } }
+@media(max-width:520px) { .class-illustration { width:66px; } }
 
-.school-filters { border:1px solid var(--line); border-radius:18px; background:var(--surface); }
-.school-filters summary { cursor:pointer; padding:14px 18px; font-weight:700; font-size:17px; }
-.school-filters summary span { font-size:13px; font-weight:400; color:var(--muted); margin-inline-start:12px; }
+.school-filters { margin:14px 0 18px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.school-filters > summary { position:relative; cursor:pointer; min-height:44px; padding:12px 16px; padding-inline-end:128px; font-weight:700; }
+.filter-timezone {
+  position:absolute; inset-inline-end:16px; top:50%; transform:translateY(-50%);
+  color:var(--muted); font-size:12px; font-weight:500; white-space:nowrap;
+}
 .school-filters .filters { border:0; padding-top:5px; }
+.school-filters .stats { margin:0 18px 12px; }
+.school-filters .timezone { margin:0 18px 16px; padding:0; border:0; color:var(--muted); background:none; font-size:13px; }
 @media(max-width:520px) {
-  .hero { min-height:370px; align-items:flex-start; padding:24px; }
-  .hero-copy { max-width:100%; }
-  .hero h1 { font-size:28px; line-height:1.5; }
-  .hero p { font-size:14px; }
-  .hero:before { background-size:auto 70%; }
-  .hero:after { background:linear-gradient(180deg,#121f3e 0%,#121f3ef2 27%,#121f3e00 67%); }
-  .school-filters summary { font-size:16px; padding:12px 14px; }
-  .school-filters summary span { display:block; margin:0; }
+  .hero { min-height:224px; padding:0; }
+  .hero:before { background-size:auto 100%; }
+  .school-filters .stats { grid-template-columns:repeat(2,minmax(0,1fr)); margin-inline:14px; }
+  .school-filters .timezone { margin-inline:14px; }
   .filters label { min-width:0; }
   .filters select { min-width:0; font-size:14px; }
   .card h3 { overflow-wrap:anywhere; }
 }
 /* SHARED_STORY_CSS */
 .hero-sky { transform:scaleX(-1); z-index:0; }
-.hero-copy { position:relative; z-index:1; }
 .hero-wind { transform:scaleX(-1); z-index:0; }
-@media(max-width:520px) { .hero { --hero-art-scale:.7; }.hero-sky { top:30%; } }
+@media(max-width:520px) { .hero { --hero-art-scale:1; } }
 .slot time { direction:rtl; unicode-bidi:isolate; }
+/* CLASS_TIMELINE_CSS */
 </style>
 </head>
 <body>
-<header class="wrap"><div class="brand"><span aria-hidden="true">✦</span>الفصول اللغوية</div><nav class="language-switch" aria-label="اللغة" dir="ltr"><a href="/?lang=zh" lang="zh-CN">中</a><span aria-hidden="true">/</span><a href="/?lang=en" lang="en">EN</a><span aria-hidden="true">/</span><a href="/?lang=ar" lang="ar" dir="rtl" aria-current="page">العربية</a></nav></header>
+<header class="wrap"><div class="brand"><span aria-hidden="true">✦</span>الفصول اللغوية</div><div class="header-actions">
+<nav class="language-switch" aria-label="اللغة" dir="ltr"><a href="/?lang=zh" lang="zh-CN">中</a><span aria-hidden="true">/</span><a href="/?lang=en" lang="en">EN</a><span aria-hidden="true">/</span><a href="/?lang=ar" lang="ar" dir="rtl" aria-current="page">العربية</a></nav>
+<details class="school-menu" id="school-menu">
+  <summary aria-label="القائمة"><span class="menu-bars" aria-hidden="true"></span></summary>
+  <div class="school-menu-actions">
+    <button id="open-class-timeline" class="menu-timeline" type="button" aria-haspopup="dialog"><span>عرض الجدول الزمني للفصول</span><span aria-hidden="true" class="menu-flower">✿</span></button>
+  </div>
+</details>
+</div></header>
 <main class="wrap">
-<section class="hero"><canvas class="hero-wind" aria-hidden="true" hidden></canvas><div class="hero-sky" aria-hidden="true" hidden></div><div class="hero-copy"><h1>لكل لغة باب، ووراء كل باب عالم.</h1><p>تابعوا اكتمال الفصول والمواعيد الأسبوعية للمساعدة في التخطيط لتوزيع المدرسين.</p></div></section>
-<section class="timezone"><strong>المواعيد بتوقيت مصر (القاهرة)</strong><p id="timezone-note">جارٍ حساب فرق التوقيت…</p><p>يظهر توقيت بكين أسفل كل موعد للمقارنة. تُحدَّث التحويلات تلقائيًا وفق التوقيت الصيفي والشتوي.</p></section>
-<section class="stats" aria-label="ملخص الفصول"><div class="stat"><strong id="stat-all">—</strong><span>إجمالي الفصول</span></div><div class="stat"><strong id="stat-full">—</strong><span>مكتملة العدد</span></div><div class="stat"><strong id="stat-open">—</strong><span>قيد التجميع</span></div><div class="stat"><strong id="stat-locked">—</strong><span>مقفلة</span></div></section>
-<div class="toolbar"><h2>تصفح الفصول <small id="count"></small></h2><button type="button" id="refresh">تحديث</button></div>
-<details class="school-filters"><summary>تصفية الفصول <span>اللغة · المستوى · المواعيد</span></summary><section class="filters" aria-label="تصفية الفصول">
+<section class="hero"><canvas class="hero-wind" aria-hidden="true" hidden></canvas><div class="hero-sky" aria-hidden="true" hidden></div></section>
+<details class="school-filters">
+<summary><span>تصفية الفصول</span><span class="filter-timezone">بتوقيت القاهرة</span></summary>
+<section class="filters" aria-label="تصفية الفصول">
 <label>اللغة<select id="language"><option value="">كل اللغات</option></select></label>
 <label>حالة الفصل<select id="state"><option value="">كل الحالات</option><option value="full">مكتمل العدد</option><option value="locked">مقفل</option><option value="open">قيد التجميع</option><option value="1">ينقصه طالب واحد</option><option value="2">ينقصه طالبان</option><option value="3">ينقصه 3 طلاب</option></select></label>
 <label>المستوى<select id="level"><option value="">كل المستويات</option></select></label>
@@ -68,9 +92,18 @@
 <label>عدد الحصص أسبوعيًا<select id="frequency"><option value="">كل الخيارات</option></select></label>
 <label>اليوم بتوقيت مصر<select id="day"><option value="">كل الأيام</option></select></label>
 <label>الوقت بتوقيت مصر<select id="time"><option value="">كل المواعيد</option></select></label>
-</section></details>
-<p class="meta" id="date-note"></p><p id="status" role="status"></p><div class="grid" id="cards" aria-live="polite"></div><p class="meta" id="updated"></p>
+</section>
+<section class="stats" aria-label="ملخص الفصول"><div class="stat"><strong id="stat-all">—</strong><span>إجمالي الفصول</span></div><div class="stat"><strong id="stat-full">—</strong><span>مكتملة العدد</span></div><div class="stat"><strong id="stat-open">—</strong><span>قيد التجميع</span></div><div class="stat"><strong id="stat-locked">—</strong><span>مقفلة</span></div></section>
+<section class="timezone" aria-label="معلومات التوقيت">
+  <p id="timezone-note">جارٍ حساب فرق التوقيت…</p>
+  <p>يظهر توقيت بكين أسفل كل موعد للمقارنة.</p>
+  <p id="date-note"></p>
+</section>
+</details>
+<p id="status" role="status"></p><div class="grid" id="cards" aria-live="polite"></div><p class="meta" id="updated"></p>
 </main><footer class="wrap">يكتمل الفصل عند بلوغ العدد المطلوب، ويُقفل بعد 24 ساعة من استمرار اكتماله. إذا غادر أحد الطلاب قبل الإقفال، يبدأ العدّ من جديد عند اكتمال العدد مرة أخرى.</footer>
+<!-- CLASS_TIMELINE_DIALOG -->
+<!-- CLASS_TIMELINE_TEMPLATES -->
 <script>
 const languages = {'雅思':'آيلتس','英语口语':'المحادثة باللغة الإنجليزية','法语':'الفرنسية','德语':'الألمانية','西班牙语':'الإسبانية','阿拉伯语':'العربية','日语':'اليابانية'};
 const weekdays = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -143,6 +176,7 @@ function refreshOptions() {
     previous[key] = select.value;
     while (select.options.length>1) select.remove(1);
   }
+  byId('language').options[0].textContent = 'كل اللغات · ' + groups.length + ' فصل';
   const selectedLanguage = previous.language;
   for (const language of Object.keys(languages).filter(language=>groups.some(group=>group.language===language))) option(byId('language'),language,languages[language]);
   const relevant = groups.filter(group=>!selectedLanguage || group.language===selectedLanguage);
@@ -171,7 +205,6 @@ function render() {
     if (filter.frequency && group.schedule.length!==Number(filter.frequency)) return false;
     return group.slots.some(slot=>(filter.day==='' || slot.day===Number(filter.day)) && (!filter.time || slot.range===filter.time));
   });
-  byId('count').textContent = '('+visible.length+')';
   byId('stat-all').textContent = groups.length;
   byId('stat-full').textContent = groups.filter(group=>group.occupied>=group.capacity).length;
   byId('stat-open').textContent = groups.filter(group=>stateOf(group)==='open').length;
@@ -222,7 +255,6 @@ function render() {
   if (!visible.length) cards.append(node('p','لا توجد فصول مطابقة لهذه الخيارات.','empty'));
 }
 async function load() {
-  byId('refresh').disabled=true;
   byId('status').textContent='جارٍ تحميل الفصول…';
   try {
     const response = await fetch('/api/school-groups',{cache:'no-store'});
@@ -239,15 +271,38 @@ async function load() {
     byId('updated').textContent='آخر تحديث · '+cairoStamp.format(reference)+' (مصر)';
     byId('status').textContent='';
   } catch (error) { byId('status').textContent=error.message; }
-  finally { byId('refresh').disabled=false; }
 }
 for (const key of ['language','state','level','size','frequency','day','time']) byId(key).addEventListener('change',()=>{if(key==='language')refreshOptions();render();});
-byId('refresh').addEventListener('click',load);
+const schoolMenu = byId('school-menu');
+const schoolMenuTrigger = schoolMenu.querySelector('summary');
+const closeSchoolMenu = () => {
+  schoolMenu.open = false;
+  schoolMenuTrigger.focus();
+};
+schoolMenu.querySelector('.school-menu-actions').addEventListener('click', event => {
+  if (event.target.closest('button:not(:disabled)')) closeSchoolMenu();
+}, {capture:true});
+document.addEventListener('click', event => {
+  if (schoolMenu.open && !schoolMenu.contains(event.target)) schoolMenu.open = false;
+});
+schoolMenu.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !schoolMenu.open) return;
+  event.preventDefault();
+  closeSchoolMenu();
+});
 lightStorySky();
 startScarfWind(true);
 if (navigator.maxTouchPoints > 0) followTouchWithPrince();
 setInterval(()=>{if(groups.length)render();},60000);
 load();
+const timelineDialog = byId('class-timeline-modal');
+/* CLASS_TIMELINE_MOTION */
+byId('open-class-timeline').addEventListener('click', () => {
+  byId('class-timeline-content').replaceChildren(byId('class-timeline-ar').content.cloneNode(true));
+  timelineCompanion.prepare();
+  timelineDialog.showModal();
+  timelineDialog.scrollTop = 0;
+});
 </script>
 </body>
 </html>

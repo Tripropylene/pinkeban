@@ -50,8 +50,6 @@ body[data-page="home"] .hero {
 body[data-page="home"] .hero-copy { max-width: min(58%, 485px); }
 .hero h1 { font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif; font-size: clamp(31px, 4.7vw, 52px); line-height: 1.19; font-weight: 750; letter-spacing: .035em; }
 .hero p { margin-top: 9px; color: #e5e8f3; }
-.hero-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 16px; }
-.hero-meta span { padding: 3px 8px; border: 1px solid #f2cc7c66; border-radius: 99px; background: #152641ac; color: #ffe3a7; font-size: 11px; }
 .hero-wind, .hero-sky { position: absolute; pointer-events: none; user-select: none; }
 .hero-wind {
   mask-image: radial-gradient(ellipse closest-side, #000 56%, transparent 99%);
@@ -147,7 +145,6 @@ body[data-page="home"] .hero-copy { max-width: min(58%, 485px); }
   42% { opacity: .8; }
   82%, 100% { opacity: 0; transform: translate(-47px, -12px) rotate(-19deg) scaleX(1.12); }
 }
-body[data-page="lookup"] .hero-meta, body[data-page="admin"] .hero-meta { display: none; }
 .enrollment-rules {
   margin: 0 0 16px;
   padding: 12px 15px;
@@ -192,10 +189,6 @@ button.primary:hover { background: var(--accent-hover); border-color: var(--acce
 button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 #refresh { color: var(--muted); background: transparent; }
-.language-tabs { display: flex; gap: 7px; overflow: auto; scrollbar-width: thin; padding: 4px 3px 8px; }
-.language-tabs button { flex: 0 0 auto; border-radius: 99px; white-space: nowrap; min-height: 38px; padding: 6px 12px; }
-.language-tabs button[aria-pressed="true"] { background: #e7edf8; border-color: #c8d3e9; color: #304b89; }
-.tab-count { font-size: 11px; color: var(--muted); margin-left: 6px; }
 .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; background: var(--surface); padding: 13px 15px; border: 1px solid var(--line); border-radius: 13px; margin-top: 8px; }
 .course-field { display: none; }
 label { display: grid; align-content: start; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 650; }
@@ -421,7 +414,6 @@ dialog::backdrop { background: #1f2c49a6; }
   body[data-page="home"] .hero-copy { max-width: 51%; }
   .hero h1 { font-size: clamp(25px, 6.6vw, 34px); white-space: nowrap; }
   .hero p { font-size: 12px; }
-  .hero-meta span { font-size: 10px; padding-inline: 6px; }
   .sky-breeze { height: 12px; }
   .story-effect { top: 50px; right: 89px; }
   main { padding-top: 23px; }
@@ -465,8 +457,6 @@ nav a { font-size: 14px; padding: 10px 18px; background: #fffefbcc; }
 body[data-page="home"] .hero { border-radius: 30px; min-height: 310px; padding: 42px 50px; }
 .hero h1 { font-size: clamp(34px, 4.6vw, 57px); letter-spacing: .06em; }
 .hero p { font-size: 16px; margin-top: 16px; max-width: 340px; line-height: 1.8; }
-.hero-meta { gap: 8px; margin-top: 24px; }
-.hero-meta span { font-size: 13px; padding: 5px 11px; background: #14253b66; border-color: #ecd19c40; }
 main { padding: 32px 0 56px; }
 .enrollment-rules { background: #f2efdf; border: 1px solid #e5ddc6; border-radius: 20px; padding: 19px 24px; font-size: 14px; color: #675b3e; margin-bottom: 32px; }
 .enrollment-rules > strong { display: block; margin-bottom: 7px; font-size: 16px; }
@@ -476,9 +466,6 @@ h2 { font-size: 26px; letter-spacing: .02em; }
 .section-caption, .subtle { font-size: 14px; }
 button, .button { min-height: 44px; font-size: 14px; border-radius: 12px; padding: 10px 16px; }
 button.primary { box-shadow: 0 4px 10px #42675e17; }
-.language-tabs { gap: 9px; padding: 2px 1px 14px; scrollbar-width: none; }
-.language-tabs button { min-height: 44px; padding: 9px 17px; background: #ffffffa3; border-color: #dfe4db; font-size: 14px; }
-.language-tabs button[aria-pressed="true"] { background: #35594e; color: #fff8e7; border-color: #35594e; box-shadow: 0 4px 12px #35594e22; }
 #open-quick-match {
   display: inline-flex;
   align-items: center;
@@ -495,7 +482,6 @@ button.primary { box-shadow: 0 4px 10px #42675e17; }
 }
 #open-quick-match:active { background: #1c3e33; }
 #open-quick-match:focus-visible { outline-color: #254d40; }
-.tab-count { font-size: 13px; margin-left: 8px; color: inherit; opacity: .75; }
 .filters { padding: 22px; gap: 18px; border-radius: 22px; background: #fffefbc9; margin-top: 4px; }
 label { font-size: 14px; gap: 8px; font-weight: 600; }
 input, select, textarea { background: #f7f8f3; border-color: #e0e5db; border-radius: 11px; padding: 11px 13px; min-height: 46px; font-size: 16px; }
@@ -556,8 +542,6 @@ dialog::backdrop { background: #142c38a1; backdrop-filter: blur(5px); }
   body[data-page="home"] .hero-copy { max-width: 61%; }
   .hero h1 { font-size: clamp(29px,8vw,36px); }
   .hero p { font-size: 14px; line-height: 1.8; margin-top: 12px; }
-  .hero-meta { gap: 5px; margin-top: 19px; }
-  .hero-meta span { font-size: 12px; padding: 3px 7px; }
   main { padding-top: 22px; }
   .enrollment-rules { font-size: 14px; padding: 17px 18px; margin-bottom: 27px; border-radius: 18px; }
   h2 { font-size: 23px; }
@@ -565,7 +549,6 @@ dialog::backdrop { background: #142c38a1; backdrop-filter: blur(5px); }
   .section-head { align-items: flex-start; gap: 10px; margin-bottom: 18px; }
   .head-actions { gap: 6px; }
   .head-actions button { font-size: 13px; padding: 8px 10px; }
-  .language-tabs { margin-right: -16px; padding-right: 16px; }
   .filters { gap: 14px 12px; padding: 17px; border-radius: 20px; }
   .filters input, .filters select { font-size: 16px; padding: 10px 28px 10px 10px; min-height: 46px; }
   .filters label { font-size: 13px; }
@@ -627,7 +610,6 @@ html[lang="en"] .discussion-heading { flex-wrap: wrap; }
   html[lang="en"] body[data-page="home"] .hero-copy { max-width: 72%; }
   html[lang="en"] .hero h1 { font-size: clamp(26px, 7.8vw, 35px); white-space: normal; }
   html[lang="en"] .hero p { font-size: 13px; line-height: 1.55; }
-  html[lang="en"] .hero-meta span { font-size: 10px; }
   html[lang="en"] .card ul { grid-template-columns: minmax(0, 1fr); }
   html[lang="en"] .footer { flex-wrap: wrap; gap: 8px; }
 }
@@ -748,8 +730,10 @@ html[lang="en"] .browse-heading h2 { font-size:16px; }
 }
 
 
-body[data-page="home"] .hero h1 { white-space:normal; overflow-wrap:normal; font-size:clamp(27px,3.4vw,43px); line-height:1.35; letter-spacing:.015em; }
-@media(max-width:630px) { body[data-page="home"] .hero h1,html[lang="en"] body[data-page="home"] .hero h1 { font-size:clamp(23px,5.7vw,32px); line-height:1.35; } }
+body[data-page="home"] .hero { min-height: 270px; align-items: flex-end; padding-block: 28px 22px; }
+@media (max-width: 630px) {
+  body[data-page="home"] .hero { min-height: 224px; padding-block: 22px 16px; }
+}
 
 #quick-match-modal .match-actions,
 #quick-match-modal .match-choices { display:flex; gap:8px; flex-wrap:wrap; }
@@ -762,17 +746,102 @@ body[data-page="home"] .hero h1 { white-space:normal; overflow-wrap:normal; font
   content:""; display:inline-block; vertical-align:middle; width:8px; height:8px;
   margin-inline-start:8px; border-radius:50%; background:#c34848;
 }
+/* CLASS_TIMELINE_CSS */
+body[data-page="home"] .section-head { display: none; }
+body[data-page="home"] .browse-controls .filter-panel > summary {
+  position: relative;
+  padding-inline-end: 144px;
+}
+.filter-timezone {
+  position: absolute;
+  inset-inline-end: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+body[data-page="home"] #interface-language { grid-column: 2; grid-row: 1; }
+body[data-page="home"] .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body[data-page="home"] .filters .course-field { display: block; }
+.filter-actions { padding: 0 16px 14px; }
+.filter-actions button { min-height: 44px; }
+#home-menu { position: relative; grid-column: 3; grid-row: 1; z-index: 6; }
+#home-menu > summary {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--surface);
+}
+#home-menu > summary::-webkit-details-marker { display: none; }
+#home-menu[open] > summary { background: var(--tint); }
+.menu-bars { width: 17px; height: 2px; border-radius: 2px; background: currentColor; box-shadow: 0 -5px 0, 0 5px 0; }
+.home-menu-actions {
+  position: absolute;
+  inset-block-start: calc(100% + 7px);
+  inset-inline-end: 0;
+  width: min(238px, calc(100vw - 32px));
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 9px 22px #13244224;
+}
+.home-menu-actions > a,
+.home-menu-actions button,
+.home-menu-actions #open-profile {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-menu-actions :is(a, button):hover { background: var(--tint); }
+.home-menu-actions #open-profile:hover { background: var(--tint); }
+.home-menu-actions .profile-entry { display: block; margin: 0; padding: 0; border: 0; background: transparent; }
+#home-menu #open-class-timeline span[lang="en"],
+html[lang="en"] #home-menu #open-class-timeline span[lang="zh-CN"] { display: none; }
+html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inline; }
+@media (max-width: 630px) {
+  body[data-page="home"] .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-page="home"] .filters .course-field { grid-column: 1 / -1; }
+  html[lang="en"] .home-menu-actions > a { max-width: none; font-size: 14px; }
+}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <nav><div class="brand"><span class="mark" aria-hidden="true">✦</span>语言小班</div><a id="nav" href="/my-class">查班 / 取消报名</a></nav>
+    <nav><div class="brand"><span class="mark" aria-hidden="true">✦</span>语言小班</div><a id="nav" href="/my-class">查班 / 取消报名</a>
+    <details id="home-menu" hidden>
+      <summary aria-label="菜单"><span class="menu-bars" aria-hidden="true"></span></summary>
+      <div class="home-menu-actions"></div>
+    </details></nav>
     <div class="hero">
       <canvas class="hero-wind" aria-hidden="true" hidden></canvas>
       <div class="hero-sky" aria-hidden="true" hidden>
       </div>
-      <div class="hero-copy"><h1 id="title">以语言为舟，赴山海之约。</h1><p id="intro">按语言、等级和时间选班，自由加入。</p><div class="hero-meta"><span id="hero-classes" hidden></span><span id="hero-languages"></span><span>北京时间</span></div></div>
+      <div class="hero-copy"><h1 id="title" hidden></h1><p id="intro" hidden></p></div>
     </div>
   </div>
 </header>
@@ -800,14 +869,17 @@ body[data-page="home"] .hero h1 { white-space:normal; overflow-wrap:normal; font
       <div id="created-cards" class="cards"></div>
     </section>
   </section>
-  <div class="section-head"><div class="browse-heading"><h2 id="list-title">浏览班级</h2><p class="section-caption" id="result-count"></p></div><div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-create" class="primary" type="button">建班</button></div></div>
-  <div class="language-tabs" id="language-tabs" role="group" aria-label="快速拼班和语种筛选">
-    <button hidden id="open-quick-match" type="button"><span class="quick-match-icon" aria-hidden="true">⚡︎</span><span>快速拼班</span></button>
+  <div class="section-head">
+    <div class="browse-heading"><h2 id="list-title">浏览班级</h2><p class="section-caption" id="result-count"></p></div>
+    <div class="timeline-entry" data-user-content>
+      <button id="open-class-timeline" class="menu-timeline" type="button" aria-haspopup="dialog" data-user-content><span lang="zh-CN">查看送班时间表</span><span lang="en">View class timeline</span><span aria-hidden="true" class="menu-flower">✿</span></button>
+    </div>
+    <div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-create" type="button">自由新建班级</button></div>
   </div>
   <div class="browse-controls"><section class="profile-entry" id="profile-entry" aria-label="个人资料"><button id="open-profile" type="button">填写 / 修改资料</button><span id="profile-entry-status" role="status" hidden></span></section>
-  <details id="filter-panel" class="filter-panel"><summary>筛选班级</summary>
+  <details id="filter-panel" class="filter-panel"><summary><span>筛选班级</span><span class="filter-timezone">北京时间</span></summary>
   <div class="filters" id="filters">
-    <label class="course-field">课程<select id="language-filter"><option value="">全部课程</option></select></label>
+    <label class="course-field">语种<select id="language-filter"><option value="">全部语言</option></select></label>
     <label>成班状态<select id="class-status-filter"><option value="">全部班级</option><option value="formed">已成班</option><option value="locked">已锁班</option><option value="open">未成班</option><option value="1">差1人成班</option><option value="2">差2人成班</option><option value="3">差3人成班</option></select></label>
     <label>班型<select id="capacity-filter"><option value="">全部班型</option><option value="5">5人班</option><option value="6-9">6–9人班</option><option value="10">10人班</option></select></label>
     <label>级别<select id="level-filter"><option value="">全部级别</option></select></label>
@@ -815,13 +887,17 @@ body[data-page="home"] .hero h1 { white-space:normal; overflow-wrap:normal; font
     <label>上课日<select id="day-filter"><option value="">任意星期</option></select></label>
     <label>上课时间<select id="time-filter"><option value="">全部时段</option></select></label>
   </div>
-
+  <div class="filter-actions" hidden>
+    <button id="open-quick-match" type="button"><span class="quick-match-icon" aria-hidden="true">⚡︎</span><span>快速拼班</span></button>
+  </div>
   </details>
   </div>
   <p class="notice" id="status" role="status" hidden></p>
   <div class="cards" id="cards" aria-live="polite"><p class="empty">正在加载班级…</p></div>
 </main>
 <footer class="wrap footer"><span>语言小班</span><span>所有上课时间均为北京时间</span></footer>
+<!-- CLASS_TIMELINE_DIALOG -->
+<!-- CLASS_TIMELINE_TEMPLATES -->
 <dialog id="quick-match-modal" aria-labelledby="match-title">
   <div class="dialog-head"><h2 id="match-title">⚡ 快速拼班</h2><button type="button" data-dismiss>关闭</button></div>
   <form id="quick-match-form">
@@ -1185,26 +1261,12 @@ function render() {
       group.schedule.some(slot => (!day || slot.day === day) && (!time || slot.start + '–' + slot.end === time));
   });
   byId('result-count').textContent = '共 ' + visible.length + ' 个班级';
-  document.querySelectorAll('#language-tabs button[data-language]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.language === language)));
   cardObserver?.disconnect();
   target.replaceChildren(...(visible.length ? visible.sort(adminPage ? compareClasses : compareRecruitingClasses).map(card) : [el('p',
     groups.length ? '没有符合筛选条件的班级。' : '还没有班级。', 'empty')]));
   if (cardObserver) for (const element of target.querySelectorAll('.card')) {
     if (!shownCards.has(element.id)) cardObserver.observe(element);
   }
-}
-
-function renderLanguageTabs() {
-  const tabs = byId('language-tabs');
-  const items = ['', ...languages];
-  tabs.querySelectorAll('button[data-language]').forEach(tab => tab.remove());
-  tabs.append(...items.map(language => {
-    const tab = button(language || '全部语言', () => { byId('language-filter').value = language; refresh(); });
-    tab.dataset.language = language;
-    tab.setAttribute('aria-pressed', String(byId('language-filter').value === language));
-    tab.append(el('span', groups.filter(g => !language || g.language === language).length, 'tab-count'));
-    return tab;
-  }));
 }
 
 function compareClasses(a, b) {
@@ -1243,9 +1305,7 @@ async function refreshBrowse({ quiet = false } = {}) {
   try {
     const result = await api('groups');
     groups = result.groups.sort(compareClasses);
-    byId('hero-classes').textContent = groups.length + ' 个班级';
-    byId('hero-classes').hidden = false;
-    renderLanguageTabs();
+    byId('language-filter').options[0].textContent = '全部语言 · ' + groups.length + ' 个班级';
     admin = result.admin;
     loaded = true;
     updateBrowseOptions();
@@ -1253,7 +1313,7 @@ async function refreshBrowse({ quiet = false } = {}) {
     if (!quiet && location.hash.startsWith('#g-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     return true;
   } catch {
-    if (!quiet) notice('暂时无法获取班级，请点击刷新重试。');
+    if (!quiet) notice('暂时无法获取班级，请刷新页面重试。');
     if (!loaded) byId('cards').replaceChildren();
     return false;
   } finally {
@@ -1763,10 +1823,11 @@ if (lookupPage) {
   byId('lookup-form').closest('section').hidden = false;
   byId('nav').href = '/';
   byId('nav').textContent = '返回选课首页';
+  byId('title').hidden = false;
   byId('title').textContent = '查班与取消报名';
+  byId('intro').hidden = false;
   byId('intro').textContent = '查找报名，选择班级并确认取消。换设备也可用报名信息验证；已锁班的班级请联系组织者。';
   byId('filter-panel').hidden = true;
-  byId('language-tabs').hidden = true;
   byId('open-create').hidden = true;
   byId('list-title').closest('.section-head').hidden = true;
   byId('cards').hidden = true;
@@ -1775,17 +1836,17 @@ if (lookupPage) {
 if (adminPage) {
   byId('nav').href = '/';
   byId('nav').textContent = '返回选课首页';
+  byId('title').hidden = false;
   byId('title').textContent = '报名名单';
+  byId('intro').hidden = false;
   byId('intro').textContent = '查看各班人数和同学名单，管理报名资料。';
   byId('lookup-form').closest('section').hidden = true;
   document.title = '报名名单 · 语言小班';
   byId('filter-panel').hidden = true;
-  byId('language-tabs').hidden = true;
   byId('open-create').hidden = true;
 }
 if (!adminPage && !lookupPage) {
-  byId('open-quick-match').hidden = false;
-  byId('hero-languages').textContent = languages.length + ' 门语言';
+  byId('open-quick-match').parentElement.hidden = false;
   lightStorySky();
   startScarfWind();
   if (navigator.maxTouchPoints > 0) followTouchWithPrince();
@@ -1822,12 +1883,11 @@ const englishLabels = {
 "已填过总表但未显示资料？填写与总表一致的微信号、英文名、邮箱和 WhatsApp，保存时可验证并关联原导入资料。":"Already completed the previous form but your profile is missing? Enter the same WeChat ID, English name, email and WhatsApp to verify and link your imported profile when saving.",
 "已验证并关联原导入资料，资料已保存，可以继续报名或建班。请保存私密管理码。":"Your imported profile has been verified, linked and saved. You can continue joining or creating a class. Keep your private access code.",
 "这个微信号已有资料。如曾填过总表，请填写与总表一致的英文名、邮箱和 WhatsApp 后保存验证；也可用原私密管理码找回，或联系组织者核对。":"This WeChat ID already has a profile. If you completed the previous form, enter the same English name, email and WhatsApp and save to verify. You can also recover it with your original private access code or contact the organizer.",
-"以语言为舟，赴山海之约。":"New words. New worlds.",
 '原姓名拼音':'Previously entered name',
 '请分别核对姓和名。':'Please check your family name and given name separately.',
 '原 WhatsApp':'Previously entered WhatsApp',
 "刷新":"Refresh",
-"建班":"Create",
+"自由新建班级":"Create a new class",
 "浏览班级":"Classes",
 "姓（拼音）":"Family name (Pinyin)",
 "名（拼音）":"Given name (Pinyin)",
@@ -1949,7 +2009,6 @@ const englishLabels = {
 '只能删除自己的评论。':'You can only delete your own comments.',
 '上课时间已更新，原报名名单保留。请告知已报名同学新的上课时间。':'Schedule updated. Existing enrollments remain. Please notify classmates of the new schedule.',
 
-'按语言、等级和时间选班，自由加入。':'Find a class by language, level and schedule.',
 '北京时间':'Beijing time (UTC+8)',
 '所有上课时间均为北京时间':'All class times are Beijing time (UTC+8)',
 '雅思':'IELTS','英语口语':'Conversational English','法语':'French','德语':'German','西班牙语':'Spanish','阿拉伯语':'Arabic','日语':'Japanese','零基础':'Beginner',
@@ -1985,7 +2044,7 @@ const englishLabels = {
 '如果觉得老师不合适，届时会与学校沟通处理。':'Teacher concerns will be discussed with the school.',
 '浏览班级':'Browse classes','选好时间，就可以加入':'Choose a schedule and join',
 '刷新列表 ↻':'Refresh ↻','发起新班 ＋':'Create class ＋','发起新班':'Create a class',
-'课程':'Course','科目':'Subject','全部课程':'All courses','全部语言':'All languages','按语种筛选':'Filter by language',
+'语种':'Course language','菜单':'Menu','刷新班级':'Refresh classes','课程':'Course','科目':'Subject','全部课程':'All courses','全部语言':'All languages','按语种筛选':'Filter by language',
 '成班状态':'Class status','全部班级':'All classes','已成班':'Full','已锁班':'Locked','未成班':'Open',
 '差1人成班':'1 seat left','差2人成班':'2 seats left','差3人成班':'3 seats left',
 '班型':'Class size','全部班型':'All sizes','6–9人班':'6–9 students',
@@ -2032,7 +2091,7 @@ const englishLabels = {
 '正在加载…':'Loading…','正在加载班级…':'Loading classes…','正在加载讨论…':'Loading discussion…',
 '正在查找…':'Searching…','正在获取…':'Loading…','正在保存…':'Saving…','正在取消…':'Canceling…','正在发起…':'Creating…','正在发送…':'Posting…',
 '没有符合筛选条件的班级。':'No classes match these filters.',
-'暂时无法获取班级，请点击刷新重试。':'Unable to load classes. Select Refresh to try again.',
+'暂时无法获取班级，请刷新页面重试。':'Unable to load classes. Reload the page to try again.',
 '已锁班 · 无法加入或退出':'Locked · Joining and leaving are closed',
 '满员满 24 小时已锁班，需要处理请联系组织者。':'Locked after 24 hours at capacity. Contact the organizer for assistance.',
 '我的报名 · 在班级卡片点击「取消报名」，已锁班的班级会显示原因。':'Your enrollments · Select Cancel on the class card. Locked classes show why cancellation is unavailable.',
@@ -2165,7 +2224,43 @@ languageSwitcher.addEventListener('click', event => {
   history.replaceState(null, '', url);
   localizeInterface();
 });
-document.querySelector('nav').append(languageSwitcher);
+const timelineDialog = byId('class-timeline-modal');
+/* CLASS_TIMELINE_MOTION */
+byId('open-class-timeline').addEventListener('click', () => {
+  const template = byId('class-timeline-' + interfaceLanguage);
+  byId('class-timeline-content').replaceChildren(template.content.cloneNode(true));
+  byId('close-class-timeline').textContent = interfaceLanguage === 'en' ? 'Close' : '关闭';
+  timelineCompanion.prepare();
+  timelineDialog.showModal();
+  timelineDialog.scrollTop = 0;
+});
+const navigation = document.querySelector('nav');
+navigation.append(languageSwitcher);
+if (!adminPage && !lookupPage) {
+  const menu = byId('home-menu');
+  const menuTrigger = menu.querySelector('summary');
+  const actions = menu.querySelector('.home-menu-actions');
+  actions.append(byId('nav'), byId('open-class-timeline'), byId('open-create'), byId('profile-entry'));
+  navigation.append(menu);
+  menu.hidden = false;
+
+  const closeMenu = (restoreFocus = false) => {
+    menu.open = false;
+    if (restoreFocus) menuTrigger.focus();
+  };
+  actions.addEventListener('click', event => {
+    if (event.target.closest('a, button:not(:disabled)')) closeMenu(true);
+  }, { capture: true });
+  document.addEventListener('click', event => {
+    if (menu.open && !menu.contains(event.target)) closeMenu();
+  });
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      event.preventDefault();
+      closeMenu(true);
+    }
+  });
+}
 localizeInterface();
 
 </script>

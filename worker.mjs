@@ -1,5 +1,13 @@
 const classLockDelay = 24 * 60 * 60 * 1000;
-const classLocked = row => row?.filled_at != null && Number(row.filled_at) + classLockDelay <= Date.now();
+// Organizer-approved early lock for LC-EN-05. Keep filled_at as the actual full time.
+const speakingFiveId = '295b19d3-de1f-4be8-8899-23ea8f6d6f1a';
+const speakingFiveLockAt = Date.parse('2026-11-21T10:30:00+08:00');
+const groupLockAt = row => row.id === speakingFiveId ? speakingFiveLockAt
+  : row.filled_at == null ? null : Number(row.filled_at) + classLockDelay;
+const classLocked = row => {
+  const lockAt = row ? groupLockAt(row) : null;
+  return lockAt != null && lockAt <= Date.now();
+};
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const reply = (data, status = 200, headers = {}) => Response.json(data, {
   status, headers: { 'Cache-Control': 'no-store', ...headers },
@@ -33,7 +41,7 @@ async function describeGroup(db, row, labels) {
     ...(row.language === '英语口语' && row.level.includes('/') ? { entryLevel: row.level } : {}),
     note: row.note ?? '',
     ...(row.discussion_cursor !== undefined ? { discussionCursor: Number(row.discussion_cursor), discussionHistory: Boolean(row.discussion_history) } : {}),
-    lockAt: row.filled_at == null ? null : Number(row.filled_at) + classLockDelay,
+    lockAt: groupLockAt(row),
     schedule: typeof row.schedule === 'string' ? JSON.parse(row.schedule) : row.schedule,
     capacity: row.capacity, joined: Boolean(row.joined), occupied: row.occupied === undefined ? (await readMembers(db,row.id)).length : Number(row.occupied),
     ...(labels.get(row.id) ?? { name: groupName(row, labels) }) };
@@ -156,12 +164,64 @@ function leaveStatements(db, id, visitor, now, onceName = null) {
 }
 
 // Organizer-approved departure; the marker prevents removing a later re-enrollment.
+async function transferGermanFour(db) {
+  const name = 'german-four-creator-departure-2026-11-19';
+  const id = 'c86f4953-9807-423f-af6b-a458cbce2986';
+  const visitor = '76276181-e5f3-4cc5-beb6-47af3e4e4290';
+  if (await db.prepare('SELECT 1 FROM site_imports WHERE name = ?').bind(name).first()) return;
+  await db.batch([
+    ...leaveStatements(db, id, visitor, Date.now(), name),
+    db.prepare(`INSERT INTO site_imports (name) SELECT ? WHERE
+      EXISTS (SELECT 1 FROM groups WHERE id = ?)
+      AND NOT EXISTS (SELECT 1 FROM seats WHERE group_id = ? AND visitor = ?)
+      ON CONFLICT(name) DO NOTHING`).bind(name, id, id, visitor),
+  ]);
+}
 
 // Organizer-approved departure from a legacy class with a departed creator.
+async function leaveSpeakingSeven(db) {
+  const name = 'speaking-seven-mavis-departure-2026-11-19';
+  const id = '248d5a9f-0f0d-4072-85a3-c717a9fa2e3a';
+  const visitor = 'b1581a18-9ea0-4aff-bc20-9c4abff44b9d';
+  if (await db.prepare('SELECT 1 FROM site_imports WHERE name = ?').bind(name).first()) return;
+  await db.batch([
+    ...leaveStatements(db, id, visitor, Date.now(), name),
+    db.prepare(`INSERT INTO site_imports (name) SELECT ? WHERE
+      EXISTS (SELECT 1 FROM groups WHERE id = ?)
+      AND NOT EXISTS (SELECT 1 FROM seats WHERE group_id = ? AND visitor = ?)
+      ON CONFLICT(name) DO NOTHING`).bind(name, id, id, visitor),
+  ]);
+}
 
 // Organizer-approved cancellation, applied once without affecting later re-enrollment.
+async function leaveSpeakingEighteen(db) {
+  const name = 'speaking-eighteen-sharkwell-departure-2026-11-19';
+  const id = '1a71ba0a-0bad-4c88-8cd8-9f1074f3ee26';
+  const visitor = 'f535f4a5-41fe-4782-80a4-f3b1d018cfc5';
+  if (await db.prepare('SELECT 1 FROM site_imports WHERE name = ?').bind(name).first()) return;
+  await db.batch([
+    ...leaveStatements(db, id, visitor, Date.now(), name),
+    db.prepare(`INSERT INTO site_imports (name) SELECT ? WHERE
+      EXISTS (SELECT 1 FROM groups WHERE id = ?)
+      AND NOT EXISTS (SELECT 1 FROM seats WHERE group_id = ? AND visitor = ?)
+      ON CONFLICT(name) DO NOTHING`).bind(name, id, id, visitor),
+  ]);
+}
 
 // Organizer-approved final-member departure, applied only once.
+async function leaveGermanSix(db) {
+  const name = 'german-six-final-departure-2026-11-19';
+  const id = '6af27d07-c41a-4ed9-aa9a-65b0e7a44a4d';
+  const visitor = 'dc2f8db2-d23c-474a-984b-45b24d27afd3';
+  if (await db.prepare('SELECT 1 FROM site_imports WHERE name = ?').bind(name).first()) return;
+  await db.batch([
+    ...leaveStatements(db, id, visitor, Date.now(), name),
+    db.prepare(`INSERT INTO site_imports (name) SELECT ? WHERE
+      EXISTS (SELECT 1 FROM groups WHERE id = ?)
+      AND NOT EXISTS (SELECT 1 FROM seats WHERE group_id = ? AND visitor = ?)
+      ON CONFLICT(name) DO NOTHING`).bind(name, id, id, visitor),
+  ]);
+}
 
 
 async function discussion(db, action, data, visitor, admin, headers) {
@@ -338,6 +398,10 @@ async function api(request, env, url) {
   await importOfficialGroups(env.DB);
   await cancelEmptyGroups(env.DB);
   await resizeFrenchTen(env.DB);
+  await transferGermanFour(env.DB);
+  await leaveSpeakingSeven(env.DB);
+  await leaveSpeakingEighteen(env.DB);
+  await leaveGermanSix(env.DB);
   await openSpeakingSixteenSeat(env.DB);
   await openSpeakingTwoSeat(env.DB);
   await env.DB.prepare(
@@ -357,7 +421,7 @@ async function api(request, env, url) {
       code: labels.get(row.id)?.code, number: labels.get(row.id)?.number,
       illustrations: classIllustrations(row),
       schedule: JSON.parse(row.schedule), capacity: Number(row.capacity), occupied: Number(row.occupied),
-      lockAt: row.filled_at == null ? null : Number(row.filled_at) + classLockDelay,
+      lockAt: groupLockAt(row),
     })) }, 200, headers);
   }
   if (request.method === 'GET' && url.pathname === '/api/groups') {
@@ -674,7 +738,7 @@ async function api(request, env, url) {
     ]);
     if (!result.meta.changes) {
       const current = await env.DB.prepare(`
-        SELECT g.filled_at, EXISTS(SELECT 1 FROM seats WHERE group_id = g.id AND visitor = ?) AS joined,
+        SELECT g.id, g.filled_at, EXISTS(SELECT 1 FROM seats WHERE group_id = g.id AND visitor = ?) AS joined,
           EXISTS(SELECT 1 FROM seats WHERE group_id = g.id AND wechat_id = ?) AS duplicate
         FROM groups g WHERE g.id = ? AND g.cancelled_at IS NULL AND g.kind IN ('official','student')
       `).bind(visitor, wechat, data.id).first();
@@ -688,6 +752,9 @@ async function api(request, env, url) {
     return reply({ ok: true }, 200, headers);
   }
   if (url.pathname === '/api/leave') {
+    if (data.id === speakingFiveId && classLocked({ id: data.id })) {
+      return problem('这个班已锁班，无法退出。', 409);
+    }
     const code=typeof data.managementCode === 'string' ? data.managementCode.trim().toLowerCase() : '';
     if(code && !idPattern.test(code)) return problem('报名管理码格式不正确。');
     let ownerVisitor = code || visitor;
@@ -718,7 +785,7 @@ async function api(request, env, url) {
     const now = Date.now();
     const [removed] = await env.DB.batch(leaveStatements(env.DB, data.id, ownerVisitor, now));
     if (!removed.meta.changes) {
-      const selected = await env.DB.prepare('SELECT filled_at, cancelled_at FROM groups WHERE id=?').bind(data.id).first();
+      const selected = await env.DB.prepare('SELECT id, filled_at, cancelled_at FROM groups WHERE id=?').bind(data.id).first();
       if (!selected || selected.cancelled_at != null) return reply({ ok: true }, 200, headers);
       if (classLocked(selected)) return problem('这个班已满员超过 24 小时，已锁班，无法退出。', 409);
       return problem('没有找到可取消的报名。请使用报名时的浏览器，或在查班页填写正确的报名管理码；也可能已取消。',403);
@@ -731,9 +798,9 @@ async function api(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === 'GET' && Object.hasOwn(siteImages, url.pathname)) {
-      return new Response(Uint8Array.from(atob(siteImages[url.pathname]), byte => byte.charCodeAt(0)), {
-        headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400' },
+    if (request.method === 'GET' && Object.hasOwn(siteAssets, url.pathname)) {
+      return new Response(Uint8Array.from(atob(siteAssets[url.pathname]), byte => byte.charCodeAt(0)), {
+        headers: { 'Content-Type': url.pathname.endsWith('.ttf') ? 'font/ttf' : 'image/webp', 'Cache-Control': 'public, max-age=86400' },
       });
     }
     if (url.pathname.startsWith('/api/')) {
@@ -750,7 +817,7 @@ export default {
         'Cache-Control': 'no-store',
         'Referrer-Policy': 'same-origin',
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       } });
     }
     return new Response('页面不存在', { status: 404 });
