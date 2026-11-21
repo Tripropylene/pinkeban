@@ -113,3 +113,16 @@ const timelineCompanion = (() => {
   });
   return { prepare };
 })();
+
+
+// Shared across interface languages on this browser.
+function showTimelineOnFirstVisit() {
+  const seenKey = 'pinke-class-timeline-seen';
+  try {
+    if (localStorage.getItem(seenKey) === '1') return;
+  } catch {}
+  timelineDialog.addEventListener('close', () => {
+    try { localStorage.setItem(seenKey, '1'); } catch {}
+  }, {once: true});
+  byId('open-class-timeline').click();
+}
