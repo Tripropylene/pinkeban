@@ -1281,7 +1281,8 @@ function render() {
   byId('result-count').textContent = '共 ' + visible.length + ' 个班级';
   cardObserver?.disconnect();
   let compare = compareRecruitingClasses;
-  if (classStatus === 'formed' || classStatus === 'locked') compare = compareLockSchedule;
+  if (classStatus === 'formed') compare = compareLockSchedule;
+  if (classStatus === 'locked') compare = (a, b) => compareLockSchedule(b, a);
   if (adminPage) compare = compareClasses;
   target.replaceChildren(...(visible.length ? visible.sort(compare).map(card) : [el('p',
     groups.length ? '没有符合筛选条件的班级。' : '还没有班级。', 'empty')]));

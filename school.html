@@ -218,7 +218,8 @@ function render() {
     byId('state').querySelector('option[value="' + value + '"]').textContent = label + ' · ' + count;
   }
   const visible = matchingFilters.filter(group => matchesSchoolStatus(group, filter.state));
-  if (filter.state === 'full' || filter.state === 'locked') visible.sort(compareLockSchedule);
+  if (filter.state === 'full') visible.sort(compareLockSchedule);
+  if (filter.state === 'locked') visible.sort((a, b) => compareLockSchedule(b, a));
   byId('stat-all').textContent = groups.length;
   byId('stat-full').textContent = groups.filter(group=>group.occupied>=group.capacity).length;
   byId('stat-open').textContent = groups.filter(group=>stateOf(group)==='open').length;
