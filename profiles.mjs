@@ -130,14 +130,18 @@ async function handleStudentProfile(db, path, data, visitor, headers) {
   return reply({ profile, recoveredImport }, 200, headers);
 }
 
-async function readSchoolMembers(db, id) {
-  const { results } = await db.prepare(`SELECT s.nickname AS registered_nickname,
+function schoolMembersStatement(db, id) {
+  return db.prepare(`SELECT s.nickname AS registered_nickname,
       COALESCE(p.nickname,s.nickname) AS nickname, COALESCE(p.wechat_id,s.wechat_id) AS wechat_id,
       COALESCE(p.english_name,s.english_name) AS english_name,
       p.student_id,p.pinyin_name,p.family_name,p.given_name,p.email,p.whatsapp,p.whatsapp_pending,
       p.returning_student,p.previous_course,p.school_student_id,p.needs_review,s.joined_at
     FROM seats s LEFT JOIN student_profile_links link ON link.visitor = s.visitor
     LEFT JOIN student_profiles p ON p.visitor = COALESCE(link.profile_visitor,s.visitor)
-    WHERE s.group_id = ? ORDER BY s.joined_at,s.rowid`).bind(id).all();
+    WHERE s.group_id = ? ORDER BY s.joined_at,s.rowid`).bind(id);
+}
+
+async function readSchoolMembers(db, id) {
+  const { results } = await schoolMembersStatement(db, id).all();
   return results;
 }

@@ -22,6 +22,8 @@ const addClassTimeline = (html, locales, closeLabel) => html
   .replace('<!-- CLASS_TIMELINE_TEMPLATES -->', () => classTimelineTemplates(locales));
 
 const page = addClassTimeline(readFileSync('page.html', 'utf8'), ['zh','en'], '关闭')
+  .replace('/* ROSTER_EXPORT_UI */', () => readFileSync('roster-export-ui.js', 'utf8'))
+  .replace('<!-- ROSTER_EXPORT_DIALOG -->', () => readFileSync('roster-export-ui.html', 'utf8'))
   .replace('/* QUICK_MATCH_UI */', () => readFileSync('quick-match.js', 'utf8'))
   .replace('/* SHARED_STORY_MOTION */', () => readFileSync('story-motion.js', 'utf8'))
   .replace('/* STUDENT_PROFILE_UI */', readFileSync('profile-ui.js', 'utf8'))
@@ -46,4 +48,5 @@ writeFileSync('dist/server/index.js',
   'const schoolPage = ' + JSON.stringify(schoolPage) + ';\n' +
   'const siteAssets = ' + JSON.stringify(siteAssets) + ';\n' +
   'const enrollmentQuestionBank = ' + JSON.stringify(enrollmentQuestions) + ';\n' +
-  officialGroups + '\n' + cardArt + '\n' + profiles + '\n' + profileImport + '\n' + enrollmentConsent + '\n' + worker);
+  officialGroups + '\n' + cardArt + '\n' + profiles + '\n' + profileImport + '\n' + enrollmentConsent + '\n' +
+  ['roster-holidays.mjs','roster-xlsx.mjs','roster-export.mjs'].map(name => readFileSync(name,'utf8')).join('\n') + '\n' + worker);

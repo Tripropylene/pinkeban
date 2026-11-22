@@ -274,6 +274,11 @@ dialog::backdrop { background: #1f2c49a6; }
 .create-slots legend, .slot-end { color: var(--muted); font-size: 12px; }
 .notice { margin-top: 10px; color: #923f28; font-size: 13px; }
 .notice.good { color: var(--accent); }
+#roster-export-list label, #roster-export fieldset label, #roster-export label:has(> input[type="checkbox"]) {
+  display: flex; align-items: center; gap: .55rem; margin-block: .35rem;
+}
+#roster-export input[type="checkbox"] { width: auto; flex: none; }
+#roster-export .form-foot { flex-wrap: wrap; }
 [hidden] { display: none !important; }
 .footer { border-top: 1px solid var(--line); color: var(--muted); padding: 16px 0 24px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 14px; font-size: 12px; }
 .card { position: relative; }
@@ -882,7 +887,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <div class="timeline-entry" data-user-content>
       <button id="open-class-timeline" class="menu-timeline" type="button" aria-haspopup="dialog" data-user-content><span lang="zh-CN">查看送班时间表</span><span lang="en">View class timeline</span><span aria-hidden="true" class="menu-flower">✿</span></button>
     </div>
-    <div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-create" type="button">自由新建班级</button></div>
+    <div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-roster-export" hidden type="button">导出班级名单</button><button id="export-all-rosters" hidden type="button">导出全部学员和报名记录</button><button id="open-create" type="button">自由新建班级</button></div>
   </div>
   <div class="browse-controls"><section class="profile-entry" id="profile-entry" aria-label="个人资料"><button id="open-profile" type="button">填写 / 修改资料</button><span id="profile-entry-status" role="status" hidden></span></section>
   <details id="filter-panel" class="filter-panel"><summary><span>筛选班级</span><span class="filter-timezone">北京时间</span></summary>
@@ -1059,6 +1064,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <div class="form-foot"><button class="primary" type="submit">加入并占位</button></div>
   </form>
 </dialog>
+<!-- ROSTER_EXPORT_DIALOG -->
 <dialog id="members-modal" aria-labelledby="members-title">
   <div class="dialog-head"><h2 id="members-title">报名名单</h2><button data-dismiss type="button">关闭</button></div>
   <ul id="members"></ul>
@@ -1129,6 +1135,7 @@ async function api(path, data) {
   return result;
 }
 /* QUICK_MATCH_UI */
+/* ROSTER_EXPORT_UI */
 /* STUDENT_PROFILE_UI */
 /* ENROLLMENT_RULES_UI */
 /* SHARED_STORY_MOTION */
@@ -1248,6 +1255,7 @@ function matchesClassStatus(group, status) {
 }
 
 function render() {
+  showRosterExportButton();
   const target = byId('cards');
   if (adminPage && !admin) {
     const box = el('div', undefined, 'empty');

@@ -445,6 +445,9 @@ async function api(request, env, url) {
   if (url.pathname === '/api/quick-match-lookup') return quickMatchLookup(request, env.DB, url);
   const admin = Boolean(env.ADMIN_EMAIL && request.headers.get('oai-authenticated-user-id') &&
     request.headers.get('oai-authenticated-user-email')?.toLowerCase() === env.ADMIN_EMAIL.toLowerCase());
+  if (url.pathname.startsWith('/api/admin/rosters')) {
+    return admin ? rosterExport(request, env.DB, url.pathname) : problem('请以组织者身份登录。', 403);
+  }
   const oldVisitor = request.headers.get('Cookie')?.match(/(?:^|;\s*)pinke=([^;]+)/)?.[1] ?? '';
   const visitor = idPattern.test(oldVisitor) ? oldVisitor : crypto.randomUUID();
   const headers = visitor === oldVisitor ? {} : {
