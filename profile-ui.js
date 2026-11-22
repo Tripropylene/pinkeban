@@ -152,7 +152,9 @@ profileForm.addEventListener('submit', async event => {
     byId('profile-student-id').textContent = studentProfile.student_id;
     byId('profile-status').textContent = result.recoveredImport
       ? '已验证并关联原导入资料，资料已保存，可以继续报名或建班。请保存私密管理码。'
-      : '资料已保存，已有报名已关联，之后报名可直接复用。请保存私密管理码。';
+      : result.linkedRegistrations
+        ? '资料已保存，并自动关联了 ' + result.linkedRegistrations + ' 个历史报名身份。请保存私密管理码。'
+        : '资料已保存。若旧报名仍显示待补资料，请联系组织者核对关联状态。请保存私密管理码。';
     byId('profile-access').open = true;
     byId('profile-continue').hidden = !pendingProfileAction;
     await displayProfileCode();
