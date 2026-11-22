@@ -1880,7 +1880,7 @@ if (adminPage) {
       }
       const message = '发现 ' + preview.eligible + ' 个旧身份，共涉及 ' + preview.registrations +
         ' 条报名，可与已完成资料严格匹配。修复只会新增身份关联，不会覆盖档案、删除报名或更改锁班。' +
-        '\\n\\n请先导出全量学员与报名记录用于核对（完整数据库快照需在托管平台操作）。确认已经备份并执行关联吗？';
+        '\n\n请先导出全量学员与报名记录用于核对（完整数据库快照需在托管平台操作）。确认已经备份并执行关联吗？';
       if (!window.confirm(message)) return;
       const done = await api('admin/profile-links/apply', {confirm:true});
       notice('已新增 ' + done.linked + ' 个安全身份关联。现在可重新打开名单或导出窗口核对资料状态。', true);
