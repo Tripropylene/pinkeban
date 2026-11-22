@@ -4,6 +4,58 @@ const profileFields = ['student_id', 'nickname', 'wechat_id', 'english_name', 'p
   'needs_review', 'import_source', 'import_row', 'target_languages', 'remarks',
   'family_name', 'given_name', 'whatsapp_country_code', 'whatsapp_national_number'];
 
+
+/*
+ * Reconcile completed profiles with legacy enrollments created under an older
+ * browser identity. Match all three original registration identifiers, reject
+ * visitors who registered multiple identities, and never replace an existing
+ * profile or profile link. Ambiguous cases must be reviewed manually.
+ *
+ * This is intentionally an INSERT-only repair: original seats and profiles
+ * remain unchanged, as do class occupancy and lock state.
+ */
+const profileLinkCandidatesSql = `
+  SELECT s.visitor AS seat_visitor, p.visitor AS profile_visitor,
+    COUNT(*) AS registration_count
+  FROM seats s
+  JOIN student_profiles p
+    ON lower(trim(s.wechat_id)) = lower(trim(p.wechat_id))
+   AND lower(trim(s.nickname)) = lower(trim(p.nickname))
+   AND lower(trim(s.english_name)) = lower(trim(p.english_name))
+  WHERE s.visitor <> p.visitor
+    AND p.needs_review = 0
+    AND length(trim(COALESCE(p.family_name, ''))) > 0
+    AND length(trim(COALESCE(p.given_name, ''))) > 0
+    AND (? IS NULL OR p.visitor = ?)
+    AND NOT EXISTS (SELECT 1 FROM student_profile_links l
+      WHERE l.visitor = s.visitor)
+    AND NOT EXISTS (SELECT 1 FROM student_profiles own
+      WHERE own.visitor = s.visitor)
+    AND NOT EXISTS (SELECT 1 FROM seats other
+      WHERE other.visitor = s.visitor
+        AND (lower(trim(other.wechat_id)) <> lower(trim(p.wechat_id))
+         OR lower(trim(other.nickname)) <> lower(trim(p.nickname))
+         OR lower(trim(other.english_name)) <> lower(trim(p.english_name))))
+    AND NOT EXISTS (SELECT 1 FROM student_profiles duplicate
+      WHERE duplicate.visitor <> p.visitor
+        AND lower(trim(duplicate.wechat_id)) = lower(trim(p.wechat_id)))
+  GROUP BY s.visitor, p.visitor
+`;
+
+async function reconcileProfileLinks(db, profileVisitor = null, apply = false) {
+  const values = [profileVisitor, profileVisitor];
+  const { results } = await db.prepare(profileLinkCandidatesSql).bind(...values).all();
+  const eligible = results.length;
+  const registrations = results.reduce((total, row) => total + Number(row.registration_count), 0);
+  if (!apply || !eligible) return { eligible, registrations, linked: 0 };
+  // Re-evaluate every predicate at write time; never overwrite existing links.
+  const written = await db.prepare(`INSERT OR IGNORE INTO student_profile_links
+    (visitor, profile_visitor)
+    SELECT seat_visitor, profile_visitor FROM (${profileLinkCandidatesSql})`)
+    .bind(...values).run();
+  return { eligible, registrations, linked: Number(written.meta?.changes ?? 0) };
+}
+
 async function readStudentProfile(db, visitor) {
   return db.prepare(`SELECT * FROM student_profiles WHERE visitor = COALESCE(
     (SELECT profile_visitor FROM student_profile_links WHERE visitor = ?), ?)`)
@@ -127,7 +179,14 @@ async function handleStudentProfile(db, path, data, visitor, headers) {
     throw error;
   }
   if (!result.meta.changes) return problem('资料已在其他页面更新，请重新打开后再保存。', 409);
-  return reply({ profile, recoveredImport }, 200, headers);
+  let linkedRegistrations = 0;
+  try {
+    // A saved profile must remain saved even if the optional legacy repair fails.
+    linkedRegistrations = (await reconcileProfileLinks(db, owner, true)).linked;
+  } catch (error) {
+    console.error('Could not reconcile legacy profile links', error);
+  }
+  return reply({ profile, recoveredImport, linkedRegistrations }, 200, headers);
 }
 
 function schoolMembersStatement(db, id) {

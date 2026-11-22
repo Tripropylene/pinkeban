@@ -887,7 +887,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <div class="timeline-entry" data-user-content>
       <button id="open-class-timeline" class="menu-timeline" type="button" aria-haspopup="dialog" data-user-content><span lang="zh-CN">查看送班时间表</span><span lang="en">View class timeline</span><span aria-hidden="true" class="menu-flower">✿</span></button>
     </div>
-    <div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-roster-export" hidden type="button">导出班级名单</button><button id="export-all-rosters" hidden type="button">导出全部学员和报名记录</button><button id="open-create" type="button">自由新建班级</button></div>
+    <div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-roster-export" hidden type="button">导出班级名单</button><button id="export-all-rosters" hidden type="button">导出全部学员和报名记录</button><button id="repair-profile-links" hidden type="button">核对资料同步</button><button id="open-create" type="button">自由新建班级</button></div>
   </div>
   <div class="browse-controls"><section class="profile-entry" id="profile-entry" aria-label="个人资料"><button id="open-profile" type="button">填写 / 修改资料</button><span id="profile-entry-status" role="status" hidden></span></section>
   <details id="filter-panel" class="filter-panel"><summary><span>筛选班级</span><span class="filter-timezone">北京时间</span></summary>
@@ -1256,6 +1256,7 @@ function matchesClassStatus(group, status) {
 
 function render() {
   showRosterExportButton();
+  byId('repair-profile-links').hidden = !(adminPage && admin);
   const target = byId('cards');
   if (adminPage && !admin) {
     const box = el('div', undefined, 'empty');
@@ -1868,6 +1869,28 @@ if (lookupPage) {
   document.title = '查班与取消报名 · 语言小班';
 }
 if (adminPage) {
+  byId('repair-profile-links').addEventListener('click', async event => {
+    const control = event.currentTarget;
+    control.disabled = true;
+    try {
+      const preview = await api('admin/profile-links/check');
+      if (!preview.eligible) {
+        notice('没有可安全自动关联的旧报名。姓名、微信或身份信息不一致的记录仍需单独核对。', true);
+        return;
+      }
+      const message = '发现 ' + preview.eligible + ' 个旧身份，共涉及 ' + preview.registrations +
+        ' 条报名，可与已完成资料严格匹配。修复只会新增身份关联，不会覆盖档案、删除报名或更改锁班。' +
+        '\n\n请先导出全量学员与报名记录用于核对（完整数据库快照需在托管平台操作）。确认已经备份并执行关联吗？';
+      if (!window.confirm(message)) return;
+      const done = await api('admin/profile-links/apply', {confirm:true});
+      notice('已新增 ' + done.linked + ' 个安全身份关联。现在可重新打开名单或导出窗口核对资料状态。', true);
+      await refresh();
+    } catch (error) {
+      notice(error.message || '资料同步检查失败，请勿让学员重复填写。');
+    } finally {
+      control.disabled = false;
+    }
+  });
   byId('nav').href = '/';
   byId('nav').textContent = '返回选课首页';
   byId('title').hidden = false;

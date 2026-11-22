@@ -448,6 +448,22 @@ async function api(request, env, url) {
   if (url.pathname.startsWith('/api/admin/rosters')) {
     return admin ? rosterExport(request, env.DB, url.pathname) : problem('请以组织者身份登录。', 403);
   }
+  if (url.pathname.startsWith('/api/admin/profile-links/')) {
+    if (!admin) return problem('请以组织者身份登录。', 403);
+    if (url.pathname === '/api/admin/profile-links/check' && request.method === 'GET') {
+      return reply(await reconcileProfileLinks(env.DB));
+    }
+    if (url.pathname === '/api/admin/profile-links/apply' && request.method === 'POST') {
+      if (request.headers.get('Origin') !== url.origin ||
+        !request.headers.get('Content-Type')?.startsWith('application/json')) {
+        return problem('请从组织者后台操作。', 403);
+      }
+      const data = await request.json().catch(() => null);
+      if (data?.confirm !== true) return problem('请先核对并确认资料关联。', 400);
+      return reply(await reconcileProfileLinks(env.DB, null, true));
+    }
+    return problem('不支持此操作。', 405);
+  }
   const oldVisitor = request.headers.get('Cookie')?.match(/(?:^|;\s*)pinke=([^;]+)/)?.[1] ?? '';
   const visitor = idPattern.test(oldVisitor) ? oldVisitor : crypto.randomUUID();
   const headers = visitor === oldVisitor ? {} : {
