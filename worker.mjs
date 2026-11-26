@@ -152,12 +152,23 @@ const assignLockedNumbersSQL = `
     AND (CASE WHEN g.id = ? THEN ? ELSE g.filled_at + ? END) <= ?
   ORDER BY lock_time, g.created_at, g.id
 `;
+async function syncLockNumbers(db) {
+  // Organizer correction: reserve 023 for the existing Arabic A1.1 class.
+  // Update only the original assignment and never displace another class.
+  await db.batch([
+    db.prepare(`UPDATE group_lock_numbers SET number = 23
+      WHERE group_id = '9ca67e2b-4c71-4466-a13b-c9358bd87ec3' AND number = 21
+        AND NOT EXISTS (SELECT 1 FROM group_lock_numbers WHERE number = 23)`),
+    db.prepare(assignLockedNumbersSQL).bind(
+      speakingFiveId, speakingFiveLockAt, classLockDelay,
+      JSON.stringify(officialGroups.map(group => group.id)),
+      speakingFiveId, speakingFiveLockAt, classLockDelay, Date.now()
+    ),
+  ]);
+}
+
 async function readClassLabels(db) {
-  await db.prepare(assignLockedNumbersSQL).bind(
-    speakingFiveId, speakingFiveLockAt, classLockDelay,
-    JSON.stringify(officialGroups.map(group => group.id)),
-    speakingFiveId, speakingFiveLockAt, classLockDelay, Date.now()
-  ).run();
+  await syncLockNumbers(db);
   await db.prepare(freezeClassNumbersSQL)
     .bind(JSON.stringify(officialGroups.map(group => group.id)), speakingFiveId).run();
   const { results } = await db.prepare(
@@ -169,7 +180,7 @@ async function readClassLabels(db) {
 }
 
 function canonicalSlots(slots) {
-  if (!Array.isArray(slots) || ![2,3,4,5].includes(slots.length)) return null;
+  if (!Array.isArray(slots) || slots.length < 1 || slots.length > 5) return null;
   const result = [];
   for (const slot of slots) {
     if (!slot || !Number.isInteger(slot.day) || slot.day < 1 || slot.day > 7 || typeof slot.start !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.start)) return null;
@@ -607,7 +618,7 @@ async function api(request, env, url) {
     if (typeof data.id !== 'string' || !idPattern.test(data.id)) return problem('班级不存在。', 404);
     if (url.pathname === '/api/group-schedule') {
       const schedule = canonicalSlots(data.schedule);
-      if (!schedule) return problem('请选择每周2、3、4或5个时段，开始时间限北京时间15:00–22:00的整点或半点，每次2小时；时段不能重叠。');
+      if (!schedule) return problem('请选择每周1至5个时段，开始时间限北京时间15:00–22:00的整点或半点，每次2小时；时段不能重叠。');
       const slots = JSON.stringify(schedule), active = JSON.stringify([...officialMetadata.keys()]);
       const updated = await env.DB.prepare(`
         UPDATE groups SET schedule = ?
@@ -739,7 +750,7 @@ async function api(request, env, url) {
     if (!englishName || englishName.length>60 || !/\p{Script=Latin}/u.test(englishName) || /[\x00-\x1f\x7f]/.test(englishName)) return problem('请填写有效英文名，最多60个字符。');
     if (!Object.hasOwn(courseLevels,data.language) || !courseLevels[data.language].includes(data.level)) return problem('请选择对应科目的有效等级。');
     const schedule=canonicalSlots(data.schedule);
-    if(!schedule) return problem('请选择每周2、3、4或5个时段，开始时间限北京时间15:00–22:00的整点或半点，每次2小时；时段不能重叠。');
+    if(!schedule) return problem('请选择每周1至5个时段，开始时间限北京时间15:00–22:00的整点或半点，每次2小时；时段不能重叠。');
     const id=crypto.randomUUID(), now=Date.now(), slots=JSON.stringify(schedule), active=JSON.stringify([...officialMetadata.keys()]);
     const [created] = await env.DB.batch([
       env.DB.prepare(`INSERT INTO groups (id,creator,kind,language,level,schedule,capacity,created_at)

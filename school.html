@@ -173,6 +173,7 @@ function option(select,value,label) {
   item.value = value;
   select.append(item);
 }
+const weeklySessions = count => count === 1 ? 'حصة واحدة أسبوعيًا' : count+' حصص أسبوعيًا';
 function refreshOptions() {
   const previous = {};
   for (const key of ['language','level','frequency','day','time']) {
@@ -185,7 +186,7 @@ function refreshOptions() {
   for (const language of Object.keys(languages).filter(language=>groups.some(group=>group.language===language))) option(byId('language'),language,languages[language]);
   const relevant = groups.filter(group=>!selectedLanguage || group.language===selectedLanguage);
   for (const level of [...new Set(relevant.map(group=>group.level))].sort()) option(byId('level'),level,level==='零基础'?'مبتدئ':level);
-  for (const count of [...new Set(groups.map(group=>group.schedule.length))].sort()) option(byId('frequency'),String(count),count+' حصص أسبوعيًا');
+  for (const count of [...new Set(groups.map(group=>group.schedule.length))].sort()) option(byId('frequency'),String(count),weeklySessions(count));
   for (let day=0;day<7;day++) option(byId('day'),String(day),weekdays[day]);
   for (const time of [...new Set(groups.flatMap(group=>group.slots.map(slot=>slot.range)))].sort()) {
     const [start,end] = time.split('–');
@@ -249,7 +250,7 @@ function render() {
     if (state === 'locked' && group.lockNumber) {
       level.append(document.createTextNode(' · '), node('bdi',group.lockNumber,'code'));
     }
-    card.append(level,node('p',group.schedule.length+' حصص أسبوعيًا','frequency'));
+    card.append(level,node('p',weeklySessions(group.schedule.length),'frequency'));
     const slots = node('div','','slots');
     for (const slot of group.slots) {
       const item = node('div','','slot');

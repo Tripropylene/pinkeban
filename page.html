@@ -896,7 +896,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <label>成班状态<select id="class-status-filter"><option value="">全部班级</option><option value="formed">已成班</option><option value="locked">已锁班</option><option value="open">未成班</option><option value="1">差1人成班</option><option value="2">差2人成班</option><option value="3">差3人成班</option></select></label>
     <label>班型<select id="capacity-filter"><option value="">全部班型</option><option value="5">5人班</option><option value="6-9">6–9人班</option><option value="10">10人班</option></select></label>
     <label>级别<select id="level-filter"><option value="">全部级别</option></select></label>
-    <label>上课频次<select id="frequency-filter"><option value="">全部频次</option><option value="2">每周2次</option><option value="3">每周3次</option><option value="4">每周4次</option><option value="5">每周5次</option></select></label>
+    <label>上课频次<select id="frequency-filter"><option value="">全部频次</option><option value="1">每周1次</option><option value="2">每周2次</option><option value="3">每周3次</option><option value="4">每周4次</option><option value="5">每周5次</option></select></label>
     <label>上课日<select id="day-filter"><option value="">任意星期</option></select></label>
     <label>上课时间<select id="time-filter"><option value="">全部时段</option></select></label>
   </div>
@@ -991,7 +991,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <p class="subtle">口语按所选等级上课，请选择你希望参加的实际授课等级。</p>
     <div class="create-fields">
       <label>班级人数<select name="capacity" id="create-capacity"><option value="10">10 人班</option><option value="5">5 人班</option><option value="6">6 人班</option><option value="7">7 人班</option><option value="8">8 人班</option><option value="9">9 人班</option></select></label>
-      <label>每周次数<select name="frequency" id="create-frequency"><option value="2">每周2次</option><option value="3">每周3次</option><option value="4">每周4次</option><option value="5">每周5次</option></select></label>
+      <label>每周次数<select name="frequency" id="create-frequency"><option value="1">每周1次</option><option value="2" selected>每周2次</option><option value="3">每周3次</option><option value="4">每周4次</option><option value="5">每周5次</option></select></label>
     </div>
     <fieldset class="create-slots"><legend>每周固定时段 · 北京时间</legend><div id="create-slots"></div></fieldset>
     <p class="subtle">北京时间15:00起，每次连续2小时，最晚24:00结束；开始时间可选整点或半点。时段不可重叠；与已加入班级冲突时无法发起。</p>
@@ -1011,7 +1011,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   <div class="dialog-head"><h2 id="schedule-title">修改上课时间</h2><button data-dismiss type="button">关闭</button></div>
   <form id="schedule-form">
     <p id="schedule-summary"></p>
-    <label>上课频次<select id="edit-frequency"><option value="2">每周 2 次</option><option value="3">每周 3 次</option><option value="4">每周 4 次</option><option value="5">每周 5 次</option></select></label>
+    <label>上课频次<select id="edit-frequency"><option value="1">每周 1 次</option><option value="2" selected>每周 2 次</option><option value="3">每周 3 次</option><option value="4">每周 4 次</option><option value="5">每周 5 次</option></select></label>
     <div id="edit-slots"></div>
     <p class="subtle">仅未满员时可修改。所有时间均为北京时间，每次 2 小时。请与已报名同学确认后调整，系统会检查是否与同学已报名的其他班级撞课。</p>
     <p id="schedule-status" class="notice" role="status"></p>
@@ -2179,8 +2179,8 @@ function englishText(value) {
   const rules = [
     [/请阅读报名须知（(\d+) 秒）/g,'Please read the terms ($1 s)'],
     [/已答对 (\d+)\/3 题/g,'$1/3 correct'],
-    [/每周\s*(\d+)\s*次\s*·\s*满员\s*(\d+)\s*人/g, '$1 sessions/week · $2 seats'],
-    [/每周\s*(\d+)\s*次/g, '$1 sessions/week'],
+    [/每周\s*(\d+)\s*次\s*·\s*满员\s*(\d+)\s*人/g, (_, count, seats) => count + (count === '1' ? ' session' : ' sessions') + '/week · ' + seats + ' seats'],
+    [/每周\s*(\d+)\s*次/g, (_, count) => count + (count === '1' ? ' session/week' : ' sessions/week')],
     [/(\d+)\s*人班/g, '$1 students'], [/(\d+)\s*门语言/g, '$1 languages'],
     [/(\d+)\s*个班级/g, '$1 classes'], [/\s*级$/g, ' level'],
     [/分目标班/g, ' target score'], [/（按 (.+) 等级上课）/g, '(teaching level $1)'], [/人已加入/g, 'enrolled'],
