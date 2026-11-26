@@ -1,8 +1,8 @@
 let studentProfile = null;
 let profileSeed = null;
 let profileReady;
-let profileLoadFailed = false;
 let pendingProfileAction = null;
+let profileIdentityChanged = false;
 const profileForm = byId('profile-form');
 
 function renderProfileEntry() {
@@ -17,14 +17,16 @@ async function loadStudentProfile() {
     const result = await api('profile');
     studentProfile = result.profile;
     profileSeed = result.seed;
-    profileLoadFailed = false;
   } catch {
-    profileLoadFailed = true;
     byId('profile-entry-status').textContent = '暂时无法加载资料，请点击填写 / 修改资料重试。';
     return false;
   }
   renderProfileEntry();
   return true;
+}
+
+function profileComplete() {
+  return studentProfile && !studentProfile.needs_review && studentProfile.family_name && studentProfile.given_name;
 }
 
 function updateProfileFormOptions() {
@@ -56,8 +58,9 @@ function populateProfileForm() {
   profileForm.elements.consent.checked = Boolean(value.consented_at);
   byId('profile-student-id').textContent = studentProfile?.student_id || '';
   byId('profile-status').textContent = '';
+  byId('open-profile-recovery').hidden = true;
   byId('profile-copy-status').textContent = '';
-  byId('profile-continue').hidden = !studentProfile || Boolean(studentProfile.needs_review) || !studentProfile.family_name || !studentProfile.given_name || !pendingProfileAction;
+  byId('profile-continue').hidden = !profileComplete() || !pendingProfileAction;
   updateProfileFormOptions();
 }
 
@@ -72,29 +75,34 @@ async function displayProfileCode() {
   }
 }
 
-async function openStudentProfile(action = null) {
+async function openStudentProfile(action = null, alreadyLoaded = false) {
   await profileReady;
-  if (!await loadStudentProfile()) {
+  if (byId('profile-modal').open) return;
+  if (!alreadyLoaded && !await loadStudentProfile()) {
     notice('暂时无法加载资料，请稍后重试。');
     return;
   }
+  if (byId('profile-modal').open) return;
   pendingProfileAction = action;
+  profileIdentityChanged = false;
   populateProfileForm();
   byId('profile-recovery-status').textContent = '';
   byId('profile-recovery-code').value = '';
+  byId('profile-recovery').open = !studentProfile && Boolean(action);
   byId('profile-access').open = false;
   byId('profile-modal').showModal();
-  await displayProfileCode();
+  if (studentProfile || profileSeed) await displayProfileCode();
+  else byId('profile-code').textContent = '';
 }
 
 async function ensureStudentProfile(action) {
   await profileReady;
-  if (profileLoadFailed && !await loadStudentProfile()) {
+  if (!await loadStudentProfile()) {
     notice('暂时无法加载资料，请稍后重试。');
     return false;
   }
-  if (studentProfile && !studentProfile.needs_review && studentProfile.family_name && studentProfile.given_name) return true;
-  await openStudentProfile(action);
+  if (profileComplete()) return true;
+  await openStudentProfile(action, true);
   return false;
 }
 
@@ -110,23 +118,29 @@ function fillEnrollmentProfile(form) {
 }
 
 byId('open-profile').addEventListener('click', () => openStudentProfile());
+byId('open-profile-recovery').addEventListener('click', () => {
+  byId('profile-recovery').open = true;
+  byId('profile-recovery-code').focus();
+});
 profileForm.elements.whatsappPending.addEventListener('change', updateProfileFormOptions);
 profileForm.elements.whatsappNationalNumber.addEventListener('input', event => {
   event.target.value = event.target.value.replace(/[^0-9]/g,'');
 });
-byId('profile-modal').addEventListener('close', () => { pendingProfileAction = null; });
+byId('profile-modal').addEventListener('close', () => {
+  if (!byId('profile-modal').open) pendingProfileAction = null;
+});
 byId('profile-continue').addEventListener('click', () => {
   const action = pendingProfileAction;
   pendingProfileAction = null;
   byId('profile-modal').close();
-  if (action) action();
+  if (action) action(profileIdentityChanged);
 });
 document.querySelectorAll('.edit-enrollment-profile').forEach(control => {
   control.addEventListener('click', () => {
     const dialog = control.closest('dialog');
     const action = dialog.id === 'join-modal'
-      ? () => { const group = groups.find(group => group.id === joinId); if (group) openJoinWithConsent(group,joinRulesToken); }
-      : () => { fillEnrollmentProfile(createForm); dialog.showModal(); };
+      ? restart => { const group = groups.find(group => group.id === joinId); if (group) restart ? openJoin(group) : openJoinWithConsent(group,joinRulesToken); }
+      : restart => { if (restart) openCreate(); else { fillEnrollmentProfile(createForm); dialog.showModal(); } };
     dialog.close();
     openStudentProfile(action);
   });
@@ -136,6 +150,7 @@ profileForm.addEventListener('submit', async event => {
   event.preventDefault();
   const submit = profileForm.querySelector('[type=submit]');
   submit.disabled = true;
+  byId('open-profile-recovery').hidden = true;
   byId('profile-status').textContent = '正在保存…';
   const fields = profileForm.elements;
   const data = {
@@ -158,6 +173,7 @@ profileForm.addEventListener('submit', async event => {
     await displayProfileCode();
   } catch (error) {
     byId('profile-status').textContent = error.message;
+    if (error.code === 'profile_exists') byId('open-profile-recovery').hidden = false;
   } finally {
     submit.disabled = false;
   }
@@ -185,8 +201,9 @@ byId('profile-recovery-form').addEventListener('submit', async event => {
     const result = await api('profile-recover', { managementCode:byId('profile-recovery-code').value });
     studentProfile = result.profile;
     profileSeed = result.seed;
-    profileLoadFailed = false;
+    profileIdentityChanged ||= result.identityChanged;
     populateProfileForm();
+    byId('profile-recovery-code').value = '';
     renderProfileEntry();
     byId('profile-recovery-status').textContent = '已找回原身份的资料和报名。';
     await displayProfileCode();
@@ -196,6 +213,26 @@ byId('profile-recovery-form').addEventListener('submit', async event => {
     } else await refresh();
   } catch (error) {
     byId('profile-recovery-status').textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+byId('admin-profile-recovery-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('[type=submit]');
+  const status = byId('admin-profile-recovery-status');
+  const code = byId('admin-profile-recovery-code');
+  code.textContent = '';
+  status.textContent = '正在加载…';
+  submit.disabled = true;
+  try {
+    const result = await api('admin/profile-recovery-code', { studentId:form.elements.studentId.value });
+    code.textContent = result.code;
+    status.textContent = '已生成，请私下发给本人。';
+  } catch (error) {
+    status.textContent = error.message;
   } finally {
     submit.disabled = false;
   }

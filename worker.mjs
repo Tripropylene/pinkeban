@@ -570,6 +570,9 @@ async function api(request, env, url) {
     return handleEnrollmentConsent(env.DB,url.pathname,data,visitor,headers);
   }
 
+  if (url.pathname === '/api/admin/profile-recovery-code') {
+    return admin ? issueProfileRecoveryCode(env.DB, data) : problem('请以组织者身份登录。', 403);
+  }
   if (['/api/profile-save', '/api/profile-recover'].includes(url.pathname)) {
     return handleStudentProfile(env.DB, url.pathname, data, visitor, headers);
   }

@@ -14,11 +14,11 @@ function privateProfile(row) {
   return row ? Object.fromEntries(profileFields.map(field => [field, row[field]])) : null;
 }
 
-async function profileResponse(db, visitor, headers = {}) {
+async function profileResponse(db, visitor, headers = {}, identityChanged = false) {
   const profile = await readStudentProfile(db, visitor);
   const seed = profile ? null : await db.prepare(`SELECT nickname, wechat_id, english_name
     FROM seats WHERE visitor = ? ORDER BY joined_at DESC, rowid DESC LIMIT 1`).bind(visitor).first();
-  return reply({ profile: privateProfile(profile), seed }, 200, headers);
+  return reply({ profile: privateProfile(profile), seed, identityChanged }, 200, headers);
 }
 
 async function backupBeforeProfiles(db) {
@@ -42,16 +42,49 @@ async function backupBeforeProfiles(db) {
   ]);
 }
 
+async function issueProfileRecoveryCode(db, data) {
+  const studentId = typeof data.studentId === 'string' ? data.studentId.trim().toUpperCase() : '';
+  if (!/^LC-[A-F0-9]{12}$/.test(studentId)) return problem('请填写有效的学员编号。');
+  const owner = await db.prepare('SELECT visitor FROM student_profiles WHERE student_id = ?').bind(studentId).first();
+  if (!owner) return problem('未找到这个学员编号。', 404);
+  const code = 'R-' + crypto.randomUUID();
+  await db.prepare(`INSERT INTO student_profile_recovery_codes (profile_visitor,code_hash,expires_at)
+    VALUES (?,?,?) ON CONFLICT(profile_visitor) DO UPDATE SET
+    code_hash=excluded.code_hash, expires_at=excluded.expires_at, redeemed_by=NULL`)
+    .bind(owner.visitor, await lookupHash(code), Date.now() + 30 * 60 * 1000).run();
+  return reply({ code });
+}
+
+async function redeemProfileRecoveryCode(db, code, visitor, headers) {
+  const hash = await lookupHash(code);
+  const [claimed] = await db.batch([
+    db.prepare(`UPDATE student_profile_recovery_codes SET redeemed_by = ?
+      WHERE code_hash = ? AND redeemed_by IS NULL AND expires_at > ?
+      AND profile_visitor = COALESCE(
+        (SELECT profile_visitor FROM student_profile_links WHERE visitor = ?),
+        (SELECT visitor FROM student_profiles WHERE visitor = ?),
+        profile_visitor)
+      RETURNING profile_visitor`).bind(visitor, hash, Date.now(), visitor, visitor),
+    db.prepare(`INSERT INTO student_profile_links (visitor,profile_visitor)
+      SELECT ?,profile_visitor FROM student_profile_recovery_codes
+      WHERE changes() = 1 AND code_hash = ? AND redeemed_by = ? AND profile_visitor <> ?
+      ON CONFLICT(visitor) DO NOTHING`).bind(visitor, hash, visitor, visitor),
+  ]);
+  if (claimed.results?.length !== 1) return problem('恢复码已失效，或当前浏览器已关联其他资料。请联系组织者。', 409);
+  return profileResponse(db, visitor, headers);
+}
+
 async function handleStudentProfile(db, path, data, visitor, headers) {
   if (path === '/api/profile-recover') {
     const code = typeof data.managementCode === 'string' ? data.managementCode.trim().toLowerCase() : '';
-    if (!idPattern.test(code)) return problem('请填写有效的私密报名管理码。');
+    if (code.startsWith('r-') && idPattern.test(code.slice(2))) return redeemProfileRecoveryCode(db, code, visitor, headers);
+    if (!idPattern.test(code)) return problem('请填写有效的管理码或一次性恢复码。');
     const exists = await db.prepare(`SELECT 1 FROM student_profiles WHERE visitor = ?
       UNION ALL SELECT 1 FROM seats WHERE visitor = ?
       UNION ALL SELECT 1 FROM student_profile_links WHERE visitor = ? LIMIT 1`).bind(code, code, code).first();
     if (!exists) return problem('未找到这个管理码的资料或报名，请核对管理码。', 404);
     return profileResponse(db, code, { ...headers,
-      'Set-Cookie': 'pinke=' + code + '; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax' });
+      'Set-Cookie': 'pinke=' + code + '; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax' }, code !== visitor);
   }
 
   const text = key => typeof data[key] === 'string' ? data[key].trim() : '';
@@ -87,7 +120,7 @@ async function handleStudentProfile(db, path, data, visitor, headers) {
       WHERE visitor = ? AND wechat_id = ? COLLATE NOCASE AND lower(trim(english_name)) = lower(trim(?)) LIMIT 1`)
       .bind(visitor,wechat,englishName).first();
     if (current || !duplicate.import_source || !duplicate.needs_review || !sameEmail || !sameEnglishName || (!samePhone && !ownedRegistration)) {
-      return problem('这个微信号已有资料。如曾填过总表，请填写与总表一致的英文名、邮箱和 WhatsApp 后保存验证；也可用原私密管理码找回，或联系组织者核对。',409);
+      return reply({ code:'profile_exists', message:'这个微信号已有资料，请找回已有资料后继续。' },409);
     }
     current = duplicate;
     recoveredImport = true;

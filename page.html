@@ -882,6 +882,16 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
       <div id="created-cards" class="cards"></div>
     </section>
   </section>
+  <details id="admin-profile-recovery" class="manage-tools" hidden>
+    <summary>协助学员找回资料</summary>
+    <form id="admin-profile-recovery-form">
+      <label>学员编号<input name="studentId" required maxlength="15" autocomplete="off" placeholder="LC-…"></label>
+      <p class="subtle">请先核对学员身份，再将恢复码私发给本人。恢复码 30 分钟内有效，仅可使用一次。</p>
+      <button type="submit">生成一次性恢复码</button>
+      <p id="admin-profile-recovery-status" class="notice" role="status"></p>
+      <output id="admin-profile-recovery-code" class="user-content" dir="ltr"></output>
+    </form>
+  </details>
   <div class="section-head">
     <div class="browse-heading"><h2 id="list-title">浏览班级</h2><p class="section-caption" id="result-count"></p></div>
     <div class="timeline-entry" data-user-content>
@@ -951,8 +961,8 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   <details class="manage-tools" id="profile-recovery">
     <summary>换设备 / 找回已有资料</summary>
     <form id="profile-recovery-form">
-      <label>私密报名管理码<input id="profile-recovery-code" maxlength="36" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      <p class="subtle">填写原浏览器保存的私密管理码，可找回资料和报名。找回后此浏览器将使用该身份。</p>
+      <label>私密管理码或一次性恢复码<input id="profile-recovery-code" maxlength="38" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <p class="subtle">用原私密管理码或组织者私发的一次性恢复码找回资料和报名。忘记管理码时，请私下联系组织者。</p>
       <button type="submit">找回资料和报名</button>
       <p id="profile-recovery-status" class="notice" role="status"></p>
     </form>
@@ -971,6 +981,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <label class="enrollment-confirm"><input name="whatsappPending" type="checkbox">暂未开通 WhatsApp</label>
     <label class="enrollment-confirm"><input name="consent" type="checkbox" required>我同意将资料提供给学校，用于报名、排课及课程联系</label>
     <p id="profile-status" class="notice" role="status"></p>
+    <button id="open-profile-recovery" type="button" hidden>找回已有资料</button>
     <div class="form-foot"><button class="primary" type="submit">保存学员资料</button></div>
   </form>
   <details class="manage-tools" id="profile-access">
@@ -980,7 +991,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <button id="copy-profile-code" type="button">复制管理码</button>
     <p id="profile-copy-status" role="status" class="subtle"></p>
   </details>
-  <button id="profile-continue" class="primary" type="button" hidden>保存后继续报名</button>
+  <button id="profile-continue" class="primary" type="button" hidden>继续报名 / 建班</button>
 </dialog>
 <dialog id="create-modal" aria-labelledby="create-title">
   <div class="dialog-head"><h2 id="create-title">发起新班</h2><button data-dismiss type="button">关闭</button></div>
@@ -1127,11 +1138,13 @@ function notice(message, good = false) {
   status.classList.toggle('good', good);
 }
 async function api(path, data) {
+  // Let the first profile request establish the browser identity before any other API calls.
+  if (path !== 'profile') await profileReady;
   const response = await fetch('/api/' + path, data === undefined ? {} : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
   const result = await response.json();
-  if (!response.ok) { const error=new Error(result.message); error.groupId=result.groupId; throw error; }
+  if (!response.ok) { const error=new Error(result.message); error.groupId=result.groupId; error.code=result.code; throw error; }
   return result;
 }
 /* QUICK_MATCH_UI */
@@ -1256,6 +1269,7 @@ function matchesClassStatus(group, status) {
 
 function render() {
   showRosterExportButton();
+  byId('admin-profile-recovery').hidden = !adminPage || !admin;
   const target = byId('cards');
   if (adminPage && !admin) {
     const box = el('div', undefined, 'empty');
@@ -1361,7 +1375,7 @@ async function openJoin(group) {
   await openJoinWithConsent(group,approval);
 }
 async function openJoinWithConsent(group,approval) {
-  if (!await ensureStudentProfile(() => openJoinWithConsent(group,approval))) return;
+  if (!await ensureStudentProfile(restart => restart ? openJoin(group) : openJoinWithConsent(group,approval))) return;
   joinRulesToken = approval;
   joinId = group.id;
   joinForm.reset();
@@ -1822,7 +1836,7 @@ async function openCreate() {
   await openCreateWithConsent(approval);
 }
 async function openCreateWithConsent(approval) {
-  if (!await ensureStudentProfile(() => openCreateWithConsent(approval))) return;
+  if (!await ensureStudentProfile(restart => restart ? openCreate() : openCreateWithConsent(approval))) return;
   createRulesToken = approval;
   createForm.reset();
   fillEnrollmentProfile(createForm);
@@ -1892,6 +1906,20 @@ profileReady.finally(() => {
 });
 const englishLabels = {
 /* ENROLLMENT_RULES_TRANSLATIONS */
+'协助学员找回资料':'Help a student recover their profile',
+'学员编号':'Student ID',
+'请先核对学员身份，再将恢复码私发给本人。恢复码 30 分钟内有效，仅可使用一次。':'Verify the student’s identity before sending the code privately. The code expires after 30 minutes and can only be used once.',
+'生成一次性恢复码':'Generate one-time recovery code',
+'已生成，请私下发给本人。':'Code generated. Send it privately to the student.',
+'请填写有效的学员编号。':'Enter a valid student ID.',
+'未找到这个学员编号。':'No profile found for this student ID.',
+'私密管理码或一次性恢复码':'Private access code or one-time recovery code',
+'用原私密管理码或组织者私发的一次性恢复码找回资料和报名。忘记管理码时，请私下联系组织者。':'Use your original private access code or a one-time code from the organizer. If you lost your code, contact the organizer privately.',
+'这个微信号已有资料，请找回已有资料后继续。':'This WeChat ID already has a profile. Recover it to continue.',
+'请填写有效的管理码或一次性恢复码。':'Enter a valid private access code or one-time recovery code.',
+'恢复码已失效，或当前浏览器已关联其他资料。请联系组织者。':'This recovery code cannot be used. It may have expired, or this browser is linked to a different profile. Contact the organizer.',
+'找回已有资料':'Recover existing profile',
+'继续报名 / 建班':'Continue joining or creating a class',
 '⚡ 快速拼班':'⚡ Quick match',
 '快速拼班和语种筛选':'Quick match and language filters',
 '快速拼班':'Quick match',
