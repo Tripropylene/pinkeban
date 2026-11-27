@@ -1,5 +1,10 @@
 const classLockDelay = 24 * 60 * 60 * 1000;
 // Organizer-approved early lock for LC-EN-05. Keep filled_at as the actual full time.
+// These locked classes can refill vacant seats with the original lock numbers.
+const lockedClassesAcceptingReplacements = new Set([
+  'c894227d-8840-4f6b-9d4c-5e8fb3e1013d',
+  '26ab94b7-3d17-4a84-a6e7-931f81e98ba9',
+]);
 const speakingFiveId = '295b19d3-de1f-4be8-8899-23ea8f6d6f1a';
 const speakingFiveLockAt = Date.parse('2026-11-21T10:30:00+08:00');
 const groupLockAt = row => row.id === speakingFiveId ? speakingFiveLockAt
@@ -42,6 +47,7 @@ async function describeGroup(db, row, labels) {
     note: row.note ?? '',
     ...(row.discussion_cursor !== undefined ? { discussionCursor: Number(row.discussion_cursor), discussionHistory: Boolean(row.discussion_history) } : {}),
     lockAt: groupLockAt(row),
+    acceptsReplacements: lockedClassesAcceptingReplacements.has(row.id),
     schedule: typeof row.schedule === 'string' ? JSON.parse(row.schedule) : row.schedule,
     capacity: row.capacity, joined: Boolean(row.joined), occupied: row.occupied === undefined ? (await readMembers(db,row.id)).length : Number(row.occupied),
     ...(labels.get(row.id) ?? { name: groupName(row, labels) }) };
@@ -152,10 +158,10 @@ const assignLockedNumbersSQL = `
     AND (CASE WHEN g.id = ? THEN ? ELSE g.filled_at + ? END) <= ?
   ORDER BY lock_time, g.created_at, g.id
 `;
-async function syncLockNumbers(db) {
+function lockNumberStatements(db) {
   // Organizer correction: reserve 023 for the existing Arabic A1.1 class.
   // Update only the original assignment and never displace another class.
-  await db.batch([
+  return [
     db.prepare(`UPDATE group_lock_numbers SET number = 23
       WHERE group_id = '9ca67e2b-4c71-4466-a13b-c9358bd87ec3' AND number = 21
         AND NOT EXISTS (SELECT 1 FROM group_lock_numbers WHERE number = 23)`),
@@ -164,18 +170,21 @@ async function syncLockNumbers(db) {
       JSON.stringify(officialGroups.map(group => group.id)),
       speakingFiveId, speakingFiveLockAt, classLockDelay, Date.now()
     ),
-  ]);
+  ];
+}
+
+async function syncLockNumbers(db) {
+  await db.batch(lockNumberStatements(db));
 }
 
 async function readClassLabels(db) {
-  await syncLockNumbers(db);
-  await db.prepare(freezeClassNumbersSQL)
-    .bind(JSON.stringify(officialGroups.map(group => group.id)), speakingFiveId).run();
-  const { results } = await db.prepare(
-    `SELECT g.id, g.kind, g.language, g.cancelled_at, g.fixed_number, g.filled_at,
+  const [, , , { results }] = await db.batch([
+    ...lockNumberStatements(db),
+    db.prepare(freezeClassNumbersSQL).bind(JSON.stringify(officialGroups.map(group => group.id)), speakingFiveId),
+    db.prepare(`SELECT g.id, g.kind, g.language, g.cancelled_at, g.fixed_number, g.filled_at,
       n.number AS lock_number FROM groups g
-      LEFT JOIN group_lock_numbers n ON n.group_id = g.id ORDER BY g.rowid`
-  ).all();
+      LEFT JOIN group_lock_numbers n ON n.group_id = g.id ORDER BY g.rowid`),
+  ]);
   return classLabels(results);
 }
 
@@ -452,12 +461,41 @@ async function quickMatchLookup(request, db, url) {
   return reply({ groupIds: [...groupIds] });
 }
 
+let legacyRefresh;
+async function refreshLegacyChanges(db) {
+  if (!legacyRefresh) {
+    legacyRefresh = (async () => {
+      const marker = 'historical-class-updates-through-2026-11-26';
+      if (await db.prepare('SELECT 1 FROM site_imports WHERE name = ?').bind(marker).first()) return;
+      await applyLegacyChanges(db);
+      await db.prepare('INSERT OR IGNORE INTO site_imports (name) VALUES (?)').bind(marker).run();
+    })().catch(error => { legacyRefresh = null; throw error; });
+  }
+  await legacyRefresh;
+}
+
+async function applyLegacyChanges(db) {
+  await cancelEmptyGroups(db);
+  await resizeFrenchTen(db);
+  await transferGermanFour(db);
+  await leaveSpeakingSeven(db);
+  await leaveSpeakingEighteen(db);
+  await leaveGermanSix(db);
+  await openSpeakingSixteenSeat(db);
+  await openSpeakingTwoSeat(db);
+  await db.prepare(
+    "UPDATE groups SET cancelled_at = ? WHERE id = ? AND kind = 'student' AND cancelled_at IS NULL"
+  ).bind(Date.now(), '00cbb959-cc67-4406-b1ce-d7415882d1fd').run();
+}
+
 async function api(request, env, url) {
   if (url.pathname === '/api/quick-match-lookup') return quickMatchLookup(request, env.DB, url);
   const admin = Boolean(env.ADMIN_EMAIL && request.headers.get('oai-authenticated-user-id') &&
     request.headers.get('oai-authenticated-user-email')?.toLowerCase() === env.ADMIN_EMAIL.toLowerCase());
   if (url.pathname.startsWith('/api/admin/rosters')) {
-    return admin ? rosterExport(request, env.DB, url.pathname) : problem('请以组织者身份登录。', 403);
+    if (!admin) return problem('请以组织者身份登录。', 403);
+    await applyFirstBatchRosterCorrections(env);
+    return rosterExport(request, env.DB, url.pathname);
   }
   const oldVisitor = request.headers.get('Cookie')?.match(/(?:^|;\s*)pinke=([^;]+)/)?.[1] ?? '';
   const visitor = idPattern.test(oldVisitor) ? oldVisitor : crypto.randomUUID();
@@ -468,7 +506,6 @@ async function api(request, env, url) {
     return reply({ managementCode: visitor },200,headers);
   }
   if (request.method === 'GET' && url.pathname === '/api/profile') {
-    await backupBeforeProfiles(env.DB);
     return profileResponse(env.DB, visitor, headers);
   }
   if (url.pathname === '/api/profile-import') {
@@ -477,17 +514,7 @@ async function api(request, env, url) {
   await importOfficialGroups(env.DB);
   // Freeze current formed/locked names before any leave, cancellation or resize.
   const stableLabels = await readClassLabels(env.DB);
-  await cancelEmptyGroups(env.DB);
-  await resizeFrenchTen(env.DB);
-  await transferGermanFour(env.DB);
-  await leaveSpeakingSeven(env.DB);
-  await leaveSpeakingEighteen(env.DB);
-  await leaveGermanSix(env.DB);
-  await openSpeakingSixteenSeat(env.DB);
-  await openSpeakingTwoSeat(env.DB);
-  await env.DB.prepare(
-    "UPDATE groups SET cancelled_at = ? WHERE id = ? AND kind = 'student' AND cancelled_at IS NULL"
-  ).bind(Date.now(), '00cbb959-cc67-4406-b1ce-d7415882d1fd').run();
+  await refreshLegacyChanges(env.DB);
   const getClassLabels = async () => stableLabels;
   if (request.method === 'GET' && url.pathname === '/api/school-groups') {
     const { results } = await env.DB.prepare(`
@@ -506,17 +533,23 @@ async function api(request, env, url) {
     })) }, 200, headers);
   }
   if (request.method === 'GET' && url.pathname === '/api/groups') {
-    const profileOwner = (await readStudentProfile(env.DB,visitor))?.visitor ?? visitor;
+    await applyConfiguredEmailCorrection(env);
+    await applyFirstBatchRosterCorrections(env);
     const { results } = await env.DB.prepare(`
+      WITH viewer AS (
+        SELECT ?1 AS visitor, COALESCE(
+          (SELECT profile_visitor FROM student_profile_links WHERE visitor = ?1), ?1
+        ) AS profile_visitor
+      )
       SELECT g.id, g.kind, g.language, g.level, g.schedule, g.capacity, g.rowid AS art_order, g.filled_at, n.note,
         (SELECT COALESCE(MAX(c.rowid), 0) FROM group_comments c WHERE c.group_id = g.id AND c.deleted_at IS NULL) AS discussion_cursor,
         EXISTS(SELECT 1 FROM group_comments c WHERE c.group_id = g.id) AS discussion_history,
         (SELECT count(*) FROM seats WHERE group_id = g.id) AS occupied,
         EXISTS(SELECT 1 FROM seats s LEFT JOIN student_profile_links link ON link.visitor = s.visitor
-          WHERE s.group_id = g.id AND (s.visitor = ? OR COALESCE(link.profile_visitor,s.visitor) = ?)) AS joined
-      FROM groups g LEFT JOIN group_notes n ON n.group_id = g.id
-      WHERE g.cancelled_at IS NULL AND (? OR g.kind IN ('official','student')) ORDER BY g.rowid
-    `).bind(visitor, profileOwner, Number(admin)).all();
+          WHERE s.group_id = g.id AND (s.visitor = viewer.visitor OR COALESCE(link.profile_visitor,s.visitor) = viewer.profile_visitor)) AS joined
+      FROM groups g LEFT JOIN group_notes n ON n.group_id = g.id CROSS JOIN viewer
+      WHERE g.cancelled_at IS NULL AND (?2 OR g.kind IN ('official','student')) ORDER BY g.rowid
+    `).bind(visitor, Number(admin)).all();
     const visible = results.filter(row => admin || activeGroup(row));
     const names = stableLabels;
     const groups = await Promise.all(visible.map(async row => ({
@@ -532,7 +565,7 @@ async function api(request, env, url) {
     const selectedGroup = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(id).first();
     if (!selectedGroup || (!admin && !activeGroup(selectedGroup))) return problem('班级不存在。', 404);
     if (url.pathname === '/api/members.csv' && !admin) return problem('请以组织者身份登录导出名单。', 403);
-    const results = await readSchoolMembers(env.DB, id);
+    const results = await readSchoolMembers(env.DB, id, admin);
     if (url.pathname === '/api/members') return reply({ admin, members: results.map(member => admin ? member : ({ nickname: member.nickname, english_name: member.english_name })) });
     const group = selectedGroup;
     const days = '一二三四五六日';
@@ -545,7 +578,7 @@ async function api(request, env, url) {
         row.family_name && row.given_name ? '' : row.pinyin_name, row.english_name,
         row.email, row.whatsapp_pending ? '暂未开通 / Not set up yet' : row.whatsapp,
         row.wechat_id,row.student_id,
-        row.student_id ? row.needs_review || !row.family_name || !row.given_name ? '待本人核对 / Review required' : '已完善 / Complete' : '待补填 / Incomplete'])];
+        ['已完善 / Complete','待本人核对 / Review required','待补填 / Incomplete'][rosterProfileStatus(row)]])];
     return new Response('\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n', {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -581,8 +614,11 @@ async function api(request, env, url) {
       return problem('请先阅读并确认报名须知，再提交报名。',409);
     }
     const profile = await readStudentProfile(env.DB, visitor);
+    if (!profile && url.pathname === '/api/join' && lockedClassesAcceptingReplacements.has(data.id)) {
+      return problem('请先填写并保存学员资料，再报名补位。', 409);
+    }
     if (profile) {
-      if (profile.needs_review || !profile.family_name || !profile.given_name) return problem('请先核对并保存学员资料，分别填写姓和名。', 409);
+      if (rosterProfileStatus(profile) !== 0) return problem('请先核对并保存学员资料，补全姓名、邮箱和 WhatsApp 号码。', 409);
       data.nickname = profile.nickname;
       data.wechat = profile.wechat_id;
       data.englishName = profile.english_name;
@@ -622,11 +658,20 @@ async function api(request, env, url) {
     if (url.pathname === '/api/group-schedule') {
       const schedule = canonicalSlots(data.schedule);
       if (!schedule) return problem('请选择每周1至5个时段，开始时间限北京时间15:00–22:00的整点或半点，每次2小时；时段不能重叠。');
+      const friday = schedule.filter(slot => slot.day === 5);
       const slots = JSON.stringify(schedule), active = JSON.stringify([...officialMetadata.keys()]);
       const updated = await env.DB.prepare(`
         UPDATE groups SET schedule = ?
         WHERE id = ? AND creator = ? AND kind = 'student' AND cancelled_at IS NULL
           AND (filled_at IS NULL OR filled_at > ?)
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(?) incoming WHERE NOT EXISTS (
+              SELECT 1 FROM json_each(groups.schedule) existing
+              WHERE json_extract(existing.value,'$.day') = 5
+                AND json_extract(existing.value,'$.start') = json_extract(incoming.value,'$.start')
+                AND json_extract(existing.value,'$.end') = json_extract(incoming.value,'$.end')
+            )
+          )
           AND (SELECT count(*) FROM seats WHERE group_id = groups.id) < capacity
           AND NOT EXISTS (
             SELECT 1 FROM seats member JOIN seats other ON
@@ -647,11 +692,15 @@ async function api(request, env, url) {
               AND g.capacity = groups.capacity AND g.schedule = ?
               AND (SELECT count(*) FROM seats WHERE group_id = g.id) < g.capacity
           )
-      `).bind(slots, data.id, owner, Date.now() - classLockDelay, slots, active, active, slots).run();
+      `).bind(slots, data.id, owner, Date.now() - classLockDelay, JSON.stringify(friday), slots, active, active, slots).run();
       if (!updated.meta.changes) {
         const group = await env.DB.prepare(`SELECT g.*, (SELECT count(*) FROM seats WHERE group_id = g.id) AS occupied FROM groups g WHERE id = ?`).bind(data.id).first();
         if (!group || group.creator !== owner || group.kind !== 'student' || group.cancelled_at != null) return problem('只有班级发起人可以修改上课时间。请使用建班时的浏览器或报名管理码。', 403);
         if (classLocked(group)) return problem('这个班已锁班，无法修改上课时间。', 409);
+        if (friday.some(slot => !JSON.parse(group.schedule).some(existing =>
+          existing.day === 5 && existing.start === slot.start && existing.end === slot.end))) {
+          return problem('不能新增周五时段。原有周五时段可以保留。', 409);
+        }
         if (group.occupied >= group.capacity) return problem('这个班已满员，无法修改上课时间。', 409);
         return problem('未保存：新时间与已报名同学的其他班级冲突，或已有相同科目、等级、人数和时间的未满员班级。请调整后重试。', 409);
       }
@@ -753,6 +802,7 @@ async function api(request, env, url) {
     if (!englishName || englishName.length>60 || !/\p{Script=Latin}/u.test(englishName) || /[\x00-\x1f\x7f]/.test(englishName)) return problem('请填写有效英文名，最多60个字符。');
     if (!Object.hasOwn(courseLevels,data.language) || !courseLevels[data.language].includes(data.level)) return problem('请选择对应科目的有效等级。');
     const schedule=canonicalSlots(data.schedule);
+    if (schedule?.some(slot => slot.day === 5)) return problem('新班级不能选择周五上课。', 400);
     if(!schedule) return problem('请选择每周1至5个时段，开始时间限北京时间15:00–22:00的整点或半点，每次2小时；时段不能重叠。');
     const id=crypto.randomUUID(), now=Date.now(), slots=JSON.stringify(schedule), active=JSON.stringify([...officialMetadata.keys()]);
     const [created] = await env.DB.batch([
@@ -760,12 +810,13 @@ async function api(request, env, url) {
         SELECT ?,?,'student',?,?,?,?,?
         WHERE NOT EXISTS (SELECT 1 FROM groups g WHERE g.cancelled_at IS NULL AND (g.kind='student' OR g.id IN (SELECT value FROM json_each(?))) AND g.language=?
           AND (CASE WHEN g.language='英语口语' AND instr(g.level,'/')>0 THEN substr(g.level,instr(g.level,'/')+1) ELSE g.level END)=? AND g.schedule=? AND g.capacity=?
+          AND (g.filled_at IS NULL OR g.filled_at > ?) AND g.id <> ?
           AND (SELECT count(*) FROM seats WHERE group_id=g.id) < g.capacity)
         AND NOT EXISTS (SELECT 1 FROM seats s JOIN groups g ON g.id=s.group_id, json_each(g.schedule) a, json_each(?) b
           WHERE (s.visitor=? OR s.wechat_id=? COLLATE NOCASE) AND (g.kind='student' OR g.id IN (SELECT value FROM json_each(?)))
           AND json_extract(a.value,'$.day')=json_extract(b.value,'$.day') AND json_extract(a.value,'$.start')<json_extract(b.value,'$.end') AND json_extract(b.value,'$.start')<json_extract(a.value,'$.end'))
         AND EXISTS (SELECT 1 FROM enrollment_consents WHERE token = ? AND visitor = ? AND used_at IS NULL AND confirmed_at IS NOT NULL)
-      `).bind(id,visitor,data.language,data.level,slots,capacity,now,active,data.language,data.level,slots,capacity,slots,visitor,wechat,active,data.rulesToken,visitor),
+      `).bind(id,visitor,data.language,data.level,slots,capacity,now,active,data.language,data.level,slots,capacity,now-classLockDelay,speakingFiveId,slots,visitor,wechat,active,data.rulesToken,visitor),
       env.DB.prepare(`INSERT INTO seats (group_id,visitor,nickname,wechat_id,english_name,joined_at) SELECT id,?,?,?,?,? FROM groups WHERE id=?`).bind(visitor,data.nickname.trim(),wechat,englishName,now,id),
       ...(note ? [env.DB.prepare('INSERT INTO group_notes (group_id, note) SELECT id, ? FROM groups WHERE id = ?').bind(note, id)] : []),
       env.DB.prepare('UPDATE enrollment_consents SET used_at = ? WHERE token = ? AND EXISTS (SELECT 1 FROM groups WHERE id = ? AND creator = ?)')
@@ -773,8 +824,9 @@ async function api(request, env, url) {
     ]);
     if(!created.meta.changes){
       const duplicate=await env.DB.prepare(`SELECT * FROM groups g WHERE g.cancelled_at IS NULL AND (g.kind='student' OR g.id IN (SELECT value FROM json_each(?))) AND language=? AND (CASE WHEN language='英语口语' AND instr(level,'/')>0 THEN substr(level,instr(level,'/')+1) ELSE level END)=? AND schedule=? AND capacity=?
-        AND (SELECT count(*) FROM seats WHERE group_id=g.id) < g.capacity
-        ORDER BY g.rowid LIMIT 1`).bind(active,data.language,data.level,slots,capacity).first();
+        AND (g.filled_at IS NULL OR g.filled_at > ?) AND g.id <> ?
+          AND (SELECT count(*) FROM seats WHERE group_id=g.id) < g.capacity
+        ORDER BY g.rowid LIMIT 1`).bind(active,data.language,data.level,slots,capacity,now-classLockDelay,speakingFiveId).first();
       if(duplicate) return reply({message:'相同科目、等级、人数和时间的「'+groupName(duplicate, await getClassLabels())+'」还有名额，请先加入；满员后可再发起相同班级。',groupId:duplicate.id},409,headers);
       return problem(await conflictMessage(env.DB,visitor,wechat,schedule,getClassLabels) || '未能发起班级，请刷新后重试。',409);
     }
@@ -792,13 +844,14 @@ async function api(request, env, url) {
         /[\x00-\x1f\x7f]/.test(englishName)) return problem('请填写英文名，最多 60 个字符。');
     const selected = await env.DB.prepare('SELECT * FROM groups WHERE id=?').bind(data.id).first();
     if (!activeGroup(selected)) return problem('这个班已停止报名，请选择当前班级。', 404);
-    if (classLocked(selected)) return problem('这个班已锁班，无法加入。', 409);
+    const acceptsReplacements = lockedClassesAcceptingReplacements.has(selected.id);
+    if (classLocked(selected) && !acceptsReplacements) return problem('这个班已锁班，无法加入。', 409);
     const now = Date.now();
     const [result] = await env.DB.batch([
       env.DB.prepare(`
         INSERT INTO seats (group_id, visitor, nickname, wechat_id, english_name, joined_at)
         SELECT g.id, ?, ?, ?, ?, ? FROM groups g WHERE g.id = ? AND g.cancelled_at IS NULL AND g.kind IN ('official','student')
-          AND (g.filled_at IS NULL OR g.filled_at > ?)
+          AND (g.filled_at IS NULL OR g.filled_at > ? OR ?)
           AND (SELECT count(*) FROM seats WHERE group_id = g.id) < g.capacity
           AND EXISTS (SELECT 1 FROM enrollment_consents WHERE token = ? AND visitor = ? AND used_at IS NULL AND confirmed_at IS NOT NULL)
           AND NOT EXISTS (
@@ -811,7 +864,7 @@ async function api(request, env, url) {
               AND json_extract(next_slot.value, '$.start') < json_extract(previous_slot.value, '$.end')
           )
         ON CONFLICT DO NOTHING
-      `).bind(visitor, data.nickname.trim(), wechat, englishName, now, data.id, now - classLockDelay, data.rulesToken,visitor,visitor, wechat, JSON.stringify([...officialMetadata.keys()])),
+      `).bind(visitor, data.nickname.trim(), wechat, englishName, now, data.id, now - classLockDelay, Number(acceptsReplacements), data.rulesToken,visitor,visitor, wechat, JSON.stringify([...officialMetadata.keys()])),
       env.DB.prepare(`
         UPDATE groups SET filled_at = ? WHERE id = ? AND kind IN ('official','student') AND filled_at IS NULL
           AND (SELECT count(*) FROM seats WHERE group_id = groups.id) >= capacity
@@ -827,7 +880,7 @@ async function api(request, env, url) {
         FROM groups g WHERE g.id = ? AND g.cancelled_at IS NULL AND g.kind IN ('official','student')
       `).bind(visitor, wechat, data.id).first();
       if (!current) return problem('这个班已经关闭。', 404);
-      if (classLocked(current)) return problem('这个班已锁班，无法加入。', 409);
+      if (classLocked(current) && !acceptsReplacements) return problem('这个班已锁班，无法加入。', 409);
       if (current.joined || current.duplicate) return problem('你已加入这个班，不会重复占位。', 409);
       const conflict=await conflictMessage(env.DB,visitor,wechat,JSON.parse(selected.schedule),getClassLabels);
       if(conflict) return problem(conflict,409);
@@ -882,6 +935,18 @@ async function api(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === 'GET' && (url.pathname === '/everglow' || url.pathname.startsWith('/everglow/'))) {
+      const name = url.pathname === '/everglow' || url.pathname === '/everglow/' ? 'index.html' : url.pathname.slice('/everglow/'.length);
+      if (!Object.hasOwn(everglowFiles,name)) return new Response('Not found',{status:404});
+      const type = name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : name.endsWith('.json') ? 'application/json' : 'text/javascript';
+      return new Response(everglowFiles[name],{headers:{
+        'Content-Type': type + '; charset=utf-8',
+        'Cache-Control':'no-cache',
+        'X-Content-Type-Options':'nosniff',
+        'Permissions-Policy':'camera=(self), microphone=()',
+        'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
+      }});
+    }
     if (request.method === 'GET' && Object.hasOwn(siteAssets, url.pathname)) {
       return new Response(Uint8Array.from(atob(siteAssets[url.pathname]), byte => byte.charCodeAt(0)), {
         headers: { 'Content-Type': url.pathname.endsWith('.ttf') ? 'font/ttf' : 'image/webp', 'Cache-Control': 'public, max-age=86400' },
@@ -893,6 +958,16 @@ export default {
         console.error('拼班请求失败', error.message);
         return problem('服务暂时不可用，请稍后重试。', 500);
       }
+    }
+    if (request.method === 'GET' && url.pathname === '/christmas-tree') {
+      return new Response(christmasTree, { headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        'Permissions-Policy': 'camera=(self), microphone=(self)',
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self'; connect-src https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
+      } });
     }
     if (request.method === 'GET' && ['/', '/admin', '/my-class', '/school'].includes(url.pathname)) {
       const schoolView = url.pathname === '/school' || (url.pathname === '/' && url.searchParams.get('lang') === 'ar');

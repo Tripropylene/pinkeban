@@ -69,6 +69,7 @@
 @media(max-width:520px) { .hero { --hero-art-scale:1; } }
 .slot time { direction:rtl; unicode-bidi:isolate; }
 /* CLASS_TIMELINE_CSS */
+/* HOLIDAY_THEME_CSS */
 </style>
 </head>
 <body>
@@ -85,7 +86,7 @@
 <section class="hero"><div class="hero-atmosphere" aria-hidden="true">      <div class="hero-aurora" aria-hidden="true"></div>
       <div class="hero-pinpoints" aria-hidden="true"></div>
       <div class="hero-sagittarius" aria-hidden="true"><span style="left:8%;top:58%;width:23.585%;transform:rotate(-32.005deg)"></span><span style="left:28%;top:38%;width:17.493%;transform:rotate(-59.036deg)"></span><span style="left:37%;top:14%;width:23.585%;transform:rotate(32.005deg)"></span><span style="left:57%;top:34%;width:29.108%;transform:rotate(175.073deg)"></span><span style="left:57%;top:34%;width:23.135%;transform:rotate(-6.203deg)"></span><span style="left:80%;top:30%;width:15.525%;transform:rotate(49.899deg)"></span><span style="left:90%;top:49%;width:21.149%;transform:rotate(161.030deg)"></span><span style="left:70%;top:60%;width:20.810%;transform:rotate(-128.660deg)"></span><span style="left:70%;top:60%;width:20.156%;transform:rotate(119.745deg)"></span><span style="left:60%;top:88%;width:26.741%;transform:rotate(-166.483deg)"></span><span style="left:34%;top:78%;width:25.710%;transform:rotate(-103.496deg)"></span><span style="left:34%;top:78%;width:37.717%;transform:rotate(-17.354deg)"></span><i style="left:8%;top:58%"></i><i style="left:28%;top:38%"></i><i style="left:37%;top:14%"></i><i style="left:57%;top:34%"></i><i style="left:80%;top:30%"></i><i style="left:90%;top:49%"></i><i style="left:70%;top:60%"></i><i style="left:60%;top:88%"></i><i style="left:34%;top:78%"></i></div>
-</div><canvas class="hero-wind" aria-hidden="true" hidden></canvas><div class="hero-sky" aria-hidden="true" hidden></div></section>
+</div><canvas class="hero-wind" aria-hidden="true" hidden></canvas><div class="hero-sky" aria-hidden="true" hidden></div><button id="school-hero-touch" class="hero-touch" type="button" aria-label="أظهر شكلًا عشوائيًا في السماء"></button></section>
 <details class="school-filters">
 <summary><span>تصفية الفصول</span><span class="filter-timezone">بتوقيت القاهرة</span></summary>
 <section class="filters" aria-label="تصفية الفصول">
@@ -108,6 +109,7 @@
 </main><footer class="wrap">يكتمل الفصل عند بلوغ العدد المطلوب، ويُقفل بعد 24 ساعة من استمرار اكتماله. إذا غادر أحد الطلاب قبل الإقفال، يبدأ العدّ من جديد عند اكتمال العدد مرة أخرى.</footer>
 <!-- CLASS_TIMELINE_DIALOG -->
 <!-- CLASS_TIMELINE_TEMPLATES -->
+<!-- CHRISTMAS_RUNNER -->
 <script>
 const languages = {'雅思':'آيلتس','英语口语':'المحادثة باللغة الإنجليزية','法语':'الفرنسية','德语':'الألمانية','西班牙语':'الإسبانية','阿拉伯语':'العربية','日语':'اليابانية'};
 const weekdays = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -122,6 +124,7 @@ const adminPage = false;
 const lookupPage = false;
 function el(tag,text,className) { return node(tag,text ?? '',className); }
 /* SHARED_STORY_MOTION */
+/* CHRISTMAS_RUNNER_SCRIPT */
 let groups = [];
 let reference = new Date();
 function node(tag,text,className='') {
@@ -230,6 +233,9 @@ function render() {
   for (const group of visible) {
     const card = node('article','','card');
     card.id = 'school-' + group.id;
+    card.dataset.language = group.language;
+    const remaining = group.capacity - group.occupied;
+    if (remaining > 0 && remaining <= 2) card.dataset.nearFull = '';
     const state = stateOf(group);
     const top = node('div','','card-top');
     top.append(node('span',stateLabel(state),'badge '+state));
@@ -237,13 +243,16 @@ function render() {
     heading.append(node('h3',(languages[group.language]||group.language)+' · الفصل '+group.number));
     const illustration = node('div','','class-illustration');
     illustration.setAttribute('aria-hidden','true');
-    for (const slot of group.illustrations || []) {
+    for (const slot of document.body.hasAttribute('data-holiday-theme') ? [] : (group.illustrations || [])) {
       const tile = node('span','');
       tile.style.setProperty('--art-x',(slot%4)*100/3+'%');
       tile.style.setProperty('--art-y',Math.floor(slot/4)*100/3+'%');
       illustration.append(tile);
     }
     heading.append(illustration);
+    if (document.body.hasAttribute('data-holiday-theme')) {
+      addSceneEasterEggs(heading, illustration, group.language);
+    }
     card.append(top,heading);
     const level = node('p','المستوى ','level');
     level.append(node('bdi',group.level==='零基础'?'مبتدئ':group.level));
@@ -265,7 +274,9 @@ function render() {
     const capacity = node('div','','capacity');
     capacity.append(node('span',group.occupied+' / '+group.capacity+' طلاب'),node('span',group.occupied>=group.capacity?'اكتمل العدد':'المقاعد المتبقية '+(group.capacity-group.occupied)));
     const progress = node('div','','progress');
-    const bar = node('i','');bar.style.width=Math.min(100,group.occupied/group.capacity*100)+'%';progress.append(bar);
+    if (!drawSeatStars(progress, group)) {
+      const bar = node('i','');bar.style.width=Math.min(100,group.occupied/group.capacity*100)+'%';progress.append(bar);
+    }
     const lock = node('p','','lock');
     lock.append(node('span','إقفال الفصل · '),document.createTextNode(group.lockAt===null?'بعد 24 ساعة من اكتمال العدد':cairoStamp.format(new Date(group.lockAt))+' (مصر)'));
     card.append(slots,capacity,progress,lock);cards.append(card);
@@ -309,6 +320,9 @@ schoolMenu.addEventListener('keydown', event => {
   event.preventDefault();
   closeSchoolMenu();
 });
+const schoolHeroTouch = byId('school-hero-touch');
+const schoolHero = schoolHeroTouch.closest('.hero');
+bindHeroParticles(schoolHero, schoolHeroTouch);
 lightStorySky();
 startScarfWind(true);
 if (navigator.maxTouchPoints > 0) followTouchWithPrince();

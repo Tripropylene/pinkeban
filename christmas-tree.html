@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10182d">
+<title>星光圣诞树</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;height:100svh;height:100dvh;min-height:340px;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 75%,#253a4e,#10182d 68%);color:#fff0d1;font:1rem system-ui,sans-serif;text-align:center}
+header{padding:max(.55rem,env(safe-area-inset-top)) clamp(.8rem,4vw,2rem) .2rem;text-align:start;font-size:.78rem}
+header a{color:inherit;text-underline-offset:.25em}
+main{display:grid;flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr) auto}
+h1{margin:.15rem .5rem 0;font:clamp(1.7rem,6vw,3.25rem) Georgia,serif;letter-spacing:.025em}
+.sky-stage>canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;padding:0 1rem}
+button{padding:.65rem 1rem;border:1px solid #b9a684;border-radius:2rem;background:#1b293c;color:inherit;font:inherit;cursor:pointer}
+button:first-child{background:#ffe5a8;color:#283044;border-color:#ffe5a8}
+button:focus-visible,a:focus-visible{outline:2px solid #ffe5a8;outline-offset:4px}
+p{margin:.65rem 1rem;color:#e5dccb}
+.tree-footer{display:grid;justify-items:center;gap:.2rem;padding:.18rem .6rem max(.4rem,env(safe-area-inset-bottom))}
+.tree-footer p{margin:0;color:#d0c9d1;font-size:.75rem;line-height:1.4}
+.tree-footer p:empty{display:none}
+.tree-footer button{min-height:36px;padding:.3rem .85rem;font-size:.82rem}
+#camera-distance{white-space:nowrap}
+body:not([data-winter-scene]):not([data-battle]) :is(#quiet-caption,#status),
+body[data-battle] :is(#game-hint,#voice-status){
+  display:block;box-sizing:content-box;block-size:2.8em;max-inline-size:min(100%,38rem);overflow:auto;text-align:center
+}
+body[data-battle] #game-controls{inline-size:100%;min-inline-size:0}
+body[data-battle] #game-controls p{margin-inline:auto}
+body:not([data-winter-scene]) .tree-footer>.controls{align-self:start}
+#status{max-width:32rem;padding-inline:.5rem;color:#e1d4ab;text-align:center}
+body[data-battle] #gesture-toggle,body[data-winter-scene]:not([data-winter-paint]) #gesture-toggle{display:none}
+body[data-winter-paint] .sky-stage>canvas{cursor:crosshair}
+body[data-winter-paint] .sky-stage button{pointer-events:none}
+#winter-paint[aria-pressed="true"]{border-color:#f7badc;background:#432747;color:#fff2fb}
+#celebration-canvas{position:fixed;inset:0;z-index:20;width:100%;height:100%;pointer-events:none}
+.sky-stage{position:relative;isolation:isolate}
+.battle-hud{position:absolute;z-index:1;inset:0 0 auto;display:flex;justify-content:center;gap:.55rem;pointer-events:none}
+.battle-hud div{display:flex;align-items:center;gap:.55rem;min-width:5rem;padding:.28rem .75rem;border:1px solid #89cfff78;border-radius:1rem;background:#111c38dc;color:#d0eaff}
+.battle-hud strong{color:#ffd788;font-size:1.35rem;font-variant-numeric:tabular-nums}
+body[data-battle]{background:radial-gradient(ellipse at 76% 31%,#22204192 0%,transparent 49%),radial-gradient(ellipse at 26% 76%,#151b3caa 0%,transparent 45%),linear-gradient(148deg,#070b20,#040714 57%,#090a1b)}
+body[data-winter-scene]{background:#060c23}
+body[data-winter-scene] header{position:absolute;z-index:3;inset:0 0 auto}
+body[data-winter-scene] main{position:relative;display:block}
+body[data-winter-scene] h1{display:none}
+body[data-winter-scene] .sky-stage{position:absolute;inset:0}
+body[data-winter-scene] .tree-footer{position:absolute;z-index:2;inset:auto 0 0;background:linear-gradient(transparent,#060d25bd);padding-top:.8rem}
+body[data-winter-scene] #quiet-caption{display:none}
+#everglow-door{display:none}
+body[data-winter-scene]:not([data-winter-paint]) #everglow-door{display:grid;place-items:center;position:absolute;z-index:3;left:1rem;bottom:16%;width:35px;height:48px;border:1px solid #f6c48880;border-radius:60% 60% 12% 12%;color:#ffe6b2;background:radial-gradient(ellipse,#a57bfba0,#241d5360 65%,transparent);font-size:1.1rem;text-decoration:none;text-shadow:0 0 9px #ffdfa5;box-shadow:0 0 14px #af89fc60}
+.winter-corner,.winter-egg{position:absolute;z-index:3;background:transparent;color:#fff0d0;border:0;text-shadow:0 0 12px #ffdf91}
+.winter-corner{inset:max(.5rem,env(safe-area-inset-top)) .7rem auto auto;width:44px;height:44px;font-size:1.4rem;padding:0}
+#winter-moon{top:19%;left:72%;width:48px;height:48px;padding:0;font-size:0;opacity:.86}
+#winter-moon::after{content:"";display:block;width:24px;height:24px;margin:auto;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff2d3,#dce7fc 55%,#899cbb 88%);box-shadow:0 0 22px #daf2ff91}
+#winter-moon[data-cabin]{transform:translate(-50%,-50%);opacity:.12}
+#winter-moon[data-cabin]:hover,#winter-moon[data-cabin]:focus-visible{opacity:1}
+#winter-santa{left:0;bottom:17%;width:clamp(59px,12vw,110px);aspect-ratio:1;padding:0;animation:santa-cross 8s linear both}
+.santa-figure,.santa-part{position:absolute;inset:0;pointer-events:none}
+.santa-figure{animation:santa-stride .28s ease-in-out infinite alternate;filter:drop-shadow(0 3px 6px #10172dcc)}
+.santa-part{background:url('/assets/winter-starlight-santa.webp') center/contain no-repeat}
+.santa-body{clip-path:polygon(0 0,100% 0,100% 63%,66% 63%,52% 67%,0 65%)}
+.santa-back-leg{clip-path:polygon(8% 63%,53% 60%,58% 68%,43% 78%,21% 83%,6% 81%);transform-origin:48% 65%;animation:santa-step .31s ease-in-out infinite alternate}
+.santa-front-leg{clip-path:polygon(48% 62%,66% 57%,97% 80%,94% 91%,63% 88%,47% 70%);transform-origin:57% 63%;animation:santa-step .31s ease-in-out infinite alternate-reverse}
+@keyframes santa-step{from{transform:rotate(-16deg)}to{transform:rotate(20deg)}}
+@keyframes santa-cross{from{transform:translateX(-103%)}to{transform:translateX(calc(100vw + 5%))}}
+@keyframes santa-stride{from{transform:translateY(2px) rotate(-4deg)}to{transform:translateY(-6px) rotate(5deg)}}
+#winter-santa:focus-visible,#winter-santa:hover{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#winter-santa{left:68%;animation:santa-still 8s linear both}#winter-santa .santa-figure,#winter-santa .santa-part{animation:none}@keyframes santa-still{from,to{opacity:1}}}
+#winter-meteor,#winter-lantern{width:44px;height:44px;padding:0;transform:translate(-50%,-50%);color:#ffe6ae;border:0;background:transparent!important;touch-action:manipulation}
+#winter-meteor{font-size:1.15rem;text-shadow:0 0 5px #fff3d8,0 0 14px #f7b9ee}
+#winter-lantern{left:18%;top:66%;font-size:0}
+#winter-lantern::after{content:"";display:block;width:8px;height:12px;margin:auto;border-radius:35%;background:#ffe1a6;box-shadow:0 0 11px #ffbf6c,0 0 22px #ee975c85}
+#winter-lantern:is(:hover,:focus-visible)::after{box-shadow:0 0 15px #ffe5a0,0 0 27px #ffaf5db0}
+.winter-constellation-star{position:absolute;z-index:3;width:44px;height:44px;padding:0;border:0;transform:translate(-50%,-50%);background:transparent!important;color:#fff5c1;font-size:1.65rem;text-shadow:0 0 6px #fff7d9,0 0 20px #ffcc83;touch-action:manipulation}
+.winter-constellation-star[data-starter]::after{content:"";position:absolute;inset:7px;border:1px solid #ffe1a787;border-radius:50%;box-shadow:0 0 12px #ffcf7577;animation:star-ready 2.2s ease-in-out infinite alternate}
+@keyframes star-ready{from{transform:scale(.8);opacity:.44}to{transform:scale(1.12);opacity:.87}}
+@media(prefers-reduced-motion:reduce){.winter-constellation-star[data-starter]::after{animation:none}}
+.winter-constellation-star[data-lit]{color:#fff7df;font-size:1.5rem;text-shadow:0 0 10px #fdd285,0 0 29px #f2a8fd}
+#winter-enter{background:#191f36;color:#ffedc3;border-color:#9a8eb496}
+body[data-battle] h1{color:#f3edff;text-shadow:0 0 22px #a98bff9c}
+body[data-battle] canvas{cursor:crosshair}
+body[data-battle] #quiet-caption,body[data-battle] #hint,body[data-battle] #camera-distance,body[data-battle] #status{display:none}
+body{background:radial-gradient(ellipse at 48% 58%,#171d34 0%,#0b1021 48%,#04050d 100%)}
+body[data-tree-theme="silver"]{background:radial-gradient(ellipse at 54% 58%,#192435 0%,#090e1d 48%,#04050d 100%)}
+#star-message{position:relative;width:min(91vw,32rem);padding:0;overflow:auto;border:1px solid #d8be8d99;background:#101527;max-height:91svh}
+#star-message[open]{animation:postcard-open .4s cubic-bezier(.19,.82,.27,1) both}
+#star-message::backdrop{background:#040611b8}
+@keyframes postcard-open{from{opacity:0;transform:scale(.72) rotate(-3deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+.postcard{position:relative;min-height:clamp(22rem,58svh,34rem);display:grid;align-items:end;isolation:isolate;background:radial-gradient(ellipse at 50% 29%,#3a466b,#141a30 53%,#0d1021 85%)}
+.postcard img{position:absolute;inset:0;width:100%;height:75%;object-fit:contain;object-position:center 32%;padding:1.2rem;z-index:-2}
+.postcard img[data-wide]{height:100%;object-fit:cover;padding:0}
+.postcard::before{content:"";position:absolute;inset:.7rem;border:1px solid #f6d6a145;border-radius:.62rem;pointer-events:none}
+.postcard::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 39%,#11162672 63%,#101528 91%)}
+#star-message .star-message{width:min(100%,26rem);margin:0 auto;padding:3rem 1.5rem 1.5rem;font:clamp(1.1rem,4vw,1.4rem)/1.75 Georgia,"Songti SC",serif;white-space:pre-line;color:#fff1d5;text-shadow:0 2px 8px #080911}
+#star-message #star-note{padding-bottom:1.1rem}
+#star-translation{margin:-.48rem auto 1.25rem;padding:0 1.35rem;width:min(100%,26rem);color:#e0d1c7;font:clamp(.75rem,2.9vw,.88rem)/1.65 system-ui,sans-serif}
+#star-message .controls{padding:0 1rem 1rem}
+.quiet-star[data-aimed]{filter:drop-shadow(0 0 7px #fff0bf) brightness(1.2);transform:translate(-50%,-50%) scale(1.12)}
+@media(prefers-reduced-motion:reduce){#star-message[open]{animation:none}}
+[hidden]{display:none!important}
+button[aria-pressed="false"]{opacity:.75}
+.play-invitation{width:min(90vw,24rem);padding:1.4rem 1rem;border:1px solid #d9b879;border-radius:1.25rem;background:#18253c;color:#fff0d1;text-align:center;box-shadow:0 12px 36px #080b2166}
+.play-invitation::backdrop{background:#10182d78}
+.play-invitation h2{margin:0 0 .6rem;font-size:1.4rem}
+.play-invitation p{margin:.5rem 0 1rem}
+.play-invitation .controls{padding:0}
+#quiet-charms .quiet-star{position:absolute;z-index:2;left:0;top:0;width:42px;height:42px;padding:0;will-change:transform;border:0;border-radius:50%;background:transparent;color:#fff1bc;filter:drop-shadow(0 2px 4px #10132d);touch-action:manipulation}
+#quiet-charms .quiet-star::before{content:"";position:absolute;left:50%;top:-6px;width:1px;height:20px;opacity:var(--thread,1);background:linear-gradient(#fff1b9d0,#d39956a0)}
+#quiet-charms .quiet-star::after{content:"";position:absolute;top:-8px;left:calc(50% - 1px);width:3px;height:3px;border-radius:50%;background:#ffeab5;opacity:var(--thread,1)}
+.charm-glyph{position:absolute;left:50%;top:52%;width:18px;height:16px;transform:translate(-50%,-50%);border-radius:4px;line-height:1;text-shadow:0 0 9px #ffdf88;font-size:24px;text-align:center}
+.charm-gift{background:linear-gradient(130deg,#ffffff55,transparent 52%,#00000044),currentColor;border:1px solid #f7ce8a80;box-shadow:0 0 10px #ffbd763c}
+.charm-gift::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 37%,#f8d592 37%,#b78448 61%,transparent 61%),linear-gradient(transparent 38%,#ffe1a1 38%,#d0a161 63%,transparent 63%);border-radius:3px}
+.charm-gift::after{content:"";position:absolute;left:4px;top:-5px;width:7px;height:5px;border:1px solid #ffe5a6;transform:rotate(-18deg);border-radius:70% 35% 55% 40%;box-shadow:4px 1px 0 -1px #eec57c}
+.charm-bell{width:16px;height:15px;border-radius:55% 55% 28% 28%;background:linear-gradient(110deg,#795236,#ffe9a5 46%,#c28b41 80%,#6e442e);box-shadow:inset 0 -2px 0 #e9bd73,0 0 9px #f1b7695e}
+.charm-bell::after{content:"";position:absolute;left:6px;bottom:-3px;width:4px;height:4px;border-radius:50%;background:#f4cf83}
+.charm-star,.charm-snow,.charm-bow{color:#ffecbb!important;height:23px;line-height:23px;width:27px}
+.charm-snow{color:#d9effd!important}
+#quiet-charms .quiet-star:is(:hover,[data-aimed]) .charm-glyph{filter:brightness(1.17)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+<header><a id="back" href="/">返回拼课小班</a></header>
+<main>
+<h1>Merry Christmas</h1>
+<div class="sky-stage">
+<div id="battle-hud" class="battle-hud" hidden>
+  <div><span id="score-label"></span><strong id="battle-score">0</strong></div>
+  <div><span id="combo-label"></span><strong id="battle-combo">0</strong></div>
+</div>
+<canvas aria-hidden="true"></canvas>
+<div id="quiet-charms"></div>
+<div id="winter-constellation" hidden></div>
+<a id="everglow-door" href="/everglow" aria-label="Everglow · 秘境魔法学院" title="Everglow · 秘境魔法学院">✧</a>
+<button type="button" id="winter-sky" class="winter-corner" hidden>◈</button>
+<button type="button" id="winter-moon" class="winter-egg" hidden>☾</button>
+<button type="button" id="winter-meteor" class="winter-egg" hidden>✦</button>
+<button type="button" id="winter-lantern" class="winter-egg" hidden></button>
+<button type="button" id="winter-santa" class="winter-egg" hidden><span class="santa-figure" aria-hidden="true"><span class="santa-part santa-back-leg"></span><span class="santa-part santa-front-leg"></span><span class="santa-part santa-body"></span></span></button>
+</div>
+<footer class="tree-footer">
+<div class="controls">
+<button type="button" id="start-game"></button>
+<button type="button" id="gesture-toggle">开启手势</button>
+<button type="button" id="winter-enter"></button>
+<button type="button" id="winter-exit" hidden></button>
+<button type="button" id="winter-paint" aria-pressed="false" hidden></button>
+<button type="button" id="winter-erase" hidden></button>
+<button type="button" id="return-to-tree" hidden></button>
+</div>
+<div id="game-controls" hidden>
+<p id="game-hint"></p>
+<p id="voice-status" role="status"></p>
+<p id="game-status" class="sr-only" role="status"></p>
+</div>
+<p id="winter-hint" hidden></p>
+<p id="quiet-caption"><span id="hint"></span> <span id="camera-distance"></span></p>
+<p id="status" role="status"></p>
+</footer>
+</main>
+<canvas id="celebration-canvas" aria-hidden="true" hidden></canvas>
+<dialog id="star-message" class="play-invitation" aria-labelledby="star-title" aria-describedby="star-note">
+  <h2 id="star-title" class="sr-only"></h2>
+  <div class="postcard"><img id="postcard-art" alt=""><div class="postcard-copy"><p id="star-note" class="star-message" lang="en" dir="ltr"></p><p id="star-translation" hidden></p></div></div>
+  <div class="controls"><button type="button" id="star-close" autofocus></button></div>
+</dialog>
+<dialog id="play-invitation" class="play-invitation" aria-labelledby="invitation-title">
+  <h2 id="invitation-title"></h2>
+  <div class="controls">
+    <button type="button" id="invitation-play"></button>
+    <button type="button" id="invitation-later" autofocus></button>
+  </div>
+</dialog>
+<script type="module">
+/* CHRISTMAS_TREE_SCRIPT */
+/* CHRISTMAS_POSTCARDS */
+/* CHRISTMAS_GAME_SCRIPT */
+/* WINTER_METEOR_PAINT */
+/* WINTER_SCENE_SCRIPT */
+</script>
+</html>

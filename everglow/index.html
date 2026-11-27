@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Everglow · 秘境魔法学院</title>
+<link rel="stylesheet" href="/everglow/world.css">
+<main>
+<canvas id="gpu" aria-hidden="true" hidden></canvas>
+<canvas id="world" aria-label="秘境魔法学院三维场景"></canvas>
+<header><a href="/christmas-tree#winter">‹ 冬夜星河</a><div class="place"><small>EVERGLOW</small><div id="location">星语花园</div></div><nav aria-label="学院工具"><button data-panel="map">星图</button><button data-panel="adventureLog">探索</button><button data-panel="journal">魔法书</button><button data-panel="settings">设置</button></nav></header>
+<div class="sky-vignette" aria-hidden="true"></div>
+<div id="waypoint" hidden><button id="interact"></button></div>
+<div id="loading-world" role="status">正在展开星语花园…</div>
+<button id="spectral" aria-label="打开虹彩蝴蝶试炼"><i></i><i></i><span>虹彩试炼</span></button>
+<div id="notice" role="status"></div>
+<div id="route-status" hidden><span id="route-label" role="status"></span><button id="route-cancel">停止</button></div>
+<div id="movement"><div id="stick" aria-label="移动摇杆"><i></i></div><button id="flight" aria-pressed="false">飞行</button></div>
+<pre id="performance" hidden aria-label="性能监测"></pre>
+<aside id="panel" hidden aria-label="魔法书页"><button id="close" aria-label="关闭书页">×</button><div id="content"></div></aside>
+</main><script type="module" src="/everglow/world.js"></script></html>

@@ -1,5 +1,5 @@
 const enrollmentRulesVersion = '2026-11-21-v7';
-const enrollmentReadDelay = 10000;
+const enrollmentReadDelay = 3000;
 const enrollmentConsentLifetime = 30 * 60 * 1000;
 const enrollmentRequiredAnswers = 3;
 const enrollmentDraftPrefix = enrollmentRulesVersion + ':';
@@ -55,7 +55,7 @@ async function handleEnrollmentConsent(db, path, data, visitor, headers) {
     WHERE token = ? AND visitor = ? AND used_at IS NULL AND issued_at > ?`)
     .bind(data.token,visitor,now-enrollmentConsentLifetime).first();
   if (!entry) return problem(expired,409);
-  if (entry.issued_at > now-enrollmentReadDelay) return problem('请完整阅读报名须知至少 10 秒。',409);
+  if (entry.issued_at > now-enrollmentReadDelay) return problem('请完整阅读报名须知至少 ' + enrollmentReadDelay / 1000 + ' 秒。',409);
 
   const draft = entry.version.startsWith(enrollmentDraftPrefix)
     ? JSON.parse(entry.version.slice(enrollmentDraftPrefix.length))
