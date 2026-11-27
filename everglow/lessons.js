@@ -1,5 +1,10 @@
 // Original exercises written for Everglow. Existing dictionary-backed words retain their source links.
 import {addExtra} from './lesson-extra.js';
+import english from './question-batches/english.mjs';
+import french from './question-batches/french.mjs';
+import spanish from './question-batches/spanish.mjs';
+import arabic from './question-batches/arabic.mjs';
+import knowledge from './question-batches/knowledge.mjs';
 import {vocabulary} from './words.js';
 export const topics={nature:'自然与植物',architecture:'建筑与器物',dialogue:'情景对话',grammar:'语法',reading:'分级阅读',listening:'听力与听写',writing:'写作与翻译',speech:'口语与跟读',words:'词汇与搭配',ielts:'IELTS 专项',culture:'综合知识与文化'};
 const questions=[];
@@ -126,4 +131,10 @@ for(const [p,c,e] of [
  ['What does the suffix “-able” indicate in “readable”?',['capable of being read','having read before','reading very slowly'],'-able 常表示能被……的，readable 表示可读的。']
 ])choice('en','B2','words',p,c,e);
 addExtra(add,choice);
+for(const [lang,batch] of Object.entries({en:english,fr:french,es:spanish,ar:arabic,zh:knowledge})){
+  for(const [level,topic,skill,prompt,answers,explanation,extra] of batch){
+    const open=topic==='speech'||topic==='dialogue'||topic==='ielts'&&['writing','speech'].includes(skill);
+    add(lang,level,topic,open?'open':'text',prompt,answers,explanation,{skill,batch:'practice-228',...extra});
+  }
+}
 export const lessons=Object.freeze(questions);

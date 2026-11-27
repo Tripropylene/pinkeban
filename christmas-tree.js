@@ -369,13 +369,26 @@ function regularTreeScale() {
   return Math.min(height*.55,width*.78)*(playing ? 1 : .9)*(1+.07*blend);
 }
 
+let sceneFrame=0,sceneTimer=0;
+function scheduleScene(delay=0){
+  if(document.hidden||starDialog.open||sceneFrame||sceneTimer)return;
+  if(delay){
+    sceneTimer=setTimeout(()=>{sceneTimer=0;scheduleScene()},delay);
+  }else sceneFrame=requestAnimationFrame(draw);
+}
+function pauseScene(){
+  cancelAnimationFrame(sceneFrame);clearTimeout(sceneTimer);sceneFrame=0;sceneTimer=0;
+}
 function draw(time) {
+  sceneFrame=0;
+  if(document.hidden||starDialog.open)return;
+  const started=performance.now();
   try { trackHand(time); }
   catch { stopCamera(); status.textContent = unavailable; }
-  if (starDialog.open) {
-    requestAnimationFrame(draw);
-    return;
-  }
+  const mobile=width<700||matchMedia('(pointer: coarse)').matches;
+  const moving=Boolean(pointer||stream||playing||winterMotion||winterStroke||winterRockets.length||paintedShowers.length||
+    Math.abs(angle-targetAngle)>.008||Math.abs(tilt-targetTilt)>.008);
+  const next=()=>scheduleScene(mobile?Math.max(0,(moving?33:125)-(performance.now()-started)-4):0);
   const still = reduced.matches;
   const elapsed = Math.min(64, time - lastPaint || 16);
   lastPaint = time;
@@ -392,7 +405,7 @@ function draw(time) {
   tilt += (targetTilt-tilt) * (still ? 1 : 1-Math.exp(-elapsed/32));
   if (winterScene) {
     drawWinterScene(time);
-    requestAnimationFrame(draw);
+    next();
     return;
   }
   const spin = angle;
@@ -445,6 +458,13 @@ function draw(time) {
   ctx.globalAlpha = 1;
   drawQuietStar(time);
   drawGame(time);
-  requestAnimationFrame(draw);
+  next();
 }
-requestAnimationFrame(draw);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseScene();else scheduleScene()});
+addEventListener('DOMContentLoaded',()=>{
+  starDialog.addEventListener('close',()=>scheduleScene());
+  scheduleScene();
+});
+addEventListener('pagehide',pauseScene);
+addEventListener('pageshow',()=>scheduleScene());
+canvas.addEventListener('pointerdown',()=>{pauseScene();scheduleScene()});

@@ -110,14 +110,14 @@ const everglowFiles = Object.fromEntries(readdirSync('everglow')
   .map(name => [name,readFileSync('everglow/' + name,'utf8')]));
 const studyShards = new Map();
 for (const question of lessons) {
-  const name = 'questions-' + [question.lang,question.level,question.topic].join('-') + '.json';
+  const name = 'questions-' + [question.lang,question.level,question.topic,question.skill].filter(Boolean).join('-') + '.json';
   if (!studyShards.has(name)) studyShards.set(name,[]);
   studyShards.get(name).push(question);
 }
 const groups = [];
 for (const [name,questions] of studyShards) {
   const {lang,level,topic} = questions[0];
-  groups.push({name,lang,level,topic,items:questions.map(({id,type})=>({id,type}))});
+  groups.push({name,lang,level,topic,items:questions.map(({id,type,batch})=>({id,type,...(batch?{batch}:{})}))});
   everglowFiles[name] = JSON.stringify(questions);
 }
 everglowFiles['question-index.json'] = JSON.stringify({topics,groups});

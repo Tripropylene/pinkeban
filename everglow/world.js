@@ -1,3 +1,4 @@
+import {frameRate} from './frame-policy.js';
 import {loadLibraryWindow} from './library-window.js';
 import {createStudy,recordWord} from './study.js';
 import {walkingRoute} from './navigation.js';
@@ -154,7 +155,7 @@ function line(value,tag='p',container=content){
   const element=document.createElement(tag);element.textContent=value;container.append(element);return element;
 }
 function open(title){study.leave();stopSpeech();panel.classList.remove('atlas-panel');panel.hidden=false;content.replaceChildren();line(title,'h2');scheduleFrame()}
-function close(){study.leave();stopSpeech();panel.hidden=true;scheduleFrame()}
+function close(){study.leave();stopSpeech();panel.hidden=true;wakeFrame()}
 byId('close').onclick=close;
 function select(label,current,options,change){
   const wrap=line(label,'label'),field=document.createElement('select');wrap.append(field);
@@ -226,6 +227,7 @@ function wordPage(id=nextWord()){
     if(!state.entries[id]?.due){notify(record(id,true));chime();wordPage(id)}
     else quiz(id,'spell');
   },row);
+  button('练习本批新题',()=>study.next(undefined,true),row);
   button('听音辨词',()=>quiz(id,'listen'),row);button('句子排序',()=>quiz(id,'order'),row);button('例句填空',()=>quiz(id,'cloze'),row);
   button('翻页',()=>{const [l,i]=id.split(':');const beginner=wordIds(l,'beginner');const ids=level?wordIds(l,level):beginner.includes(id)?beginner:wordIds(l,'advanced');wordPage(ids[(ids.indexOf(l+':'+i)+1)%ids.length])},row);
 }
@@ -350,7 +352,7 @@ function startTrial(){
 byId('spectral').onclick=startTrial;
 function settings(){
   open('设置');
-  select('画质',state.quality,{auto:'自动',low:'省电 · 30 FPS',standard:'平衡 · 45 FPS',high:'极致 · 60 FPS'},v=>{state.quality=v;resetSamples();save()});
+  select('画质',state.quality,{auto:'自动',low:'省电 · 30 FPS',standard:'平衡 · 45 FPS',high:'极致 · 60 FPS'},v=>{state.quality=v;resetSamples();save();wakeFrame()});
   button('性能监测 '+(stats.hidden?'开启':'关闭'),()=>{stats.hidden=!stats.hidden;settings()},actions());
   select('视角',state.camera,{follow:'第三人称',overview:'空中观察',close:'近距离'},v=>{state.camera=v;zoom={follow:8.7,overview:17,close:3.1}[v];pitch={follow:.39,overview:.79,close:.22}[v];save()});
   for(const [i,label] of ['音乐','环境音','交互音'].entries()){
@@ -428,10 +430,11 @@ try{
 }
 gpu.addEventListener('webglcontextlost',event=>{
   event.preventDefault();
-  if(!engine?.compatible)fallback();
+  if(!disposed&&!engine?.compatible){fallback();wakeFrame()}
 });
 const routeStatus=byId('route-status');
 function flightMode(enabled){
+  wakeFrame();
   flight=enabled;
   byId('flight').setAttribute('aria-pressed',String(enabled));byId('flight').textContent=enabled?'降落':'飞行';
 }
@@ -481,13 +484,14 @@ function travel(a){
   state.x=x;state.z=z;save();chime();
 }
 const pressed=new Set();
+const movementKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
 const joystick={x:0,z:0};
 const stick=byId('stick');
 function moveStick(event){
   const b=stick.getBoundingClientRect();
   joystick.x=clamp((event.clientX-b.left-b.width/2)/29,-1,1);
   joystick.z=clamp((event.clientY-b.top-b.height/2)/29,-1,1);
-  stick.firstElementChild.style.transform=`translate(${joystick.x*22}px,${joystick.z*22}px)`;
+  stick.firstElementChild.style.transform=`translate(${joystick.x*22}px,${joystick.z*22}px)`;wakeFrame();
 }
 stick.onpointerdown=event=>{stick.setPointerCapture(event.pointerId);moveStick(event)};
 stick.onpointermove=event=>{if(stick.hasPointerCapture(event.pointerId))moveStick(event)};
@@ -500,8 +504,9 @@ function toggleFlight(){
 }
 byId('flight').onclick=toggleFlight;
 addEventListener('keydown',event=>{
-  if(event.target.matches('input,select,button')||event.altKey||event.ctrlKey||event.metaKey)return;
+  if(event.target.matches('input,select,button,textarea')||event.altKey||event.ctrlKey||event.metaKey)return;
   const k=event.key.toLowerCase();pressed.add(k);
+  if(movementKeys.includes(k)||k===' '||k==='f')wakeFrame();
   if(k==='e'&&!event.repeat&&near)interact(near);
   if(k==='escape')close();
   if(k==='f'&&!event.repeat)toggleFlight();
@@ -533,7 +538,7 @@ canvas.onpointermove=event=>{
     yaw-=dx*.009;pitch=clamp(pitch+dy*.006,.15,1.21);
     wasDragged ||= Math.abs(dx)+Math.abs(dy)>2;
   }
-  fingers.set(event.pointerId,q);
+  fingers.set(event.pointerId,q);wakeFrame();
 };
 canvas.onpointerup=event=>{
   if(!wasDragged&&fingers.size===1&&view){
@@ -546,10 +551,10 @@ canvas.onpointerup=event=>{
       else if(flight||passable(...p))goal=p;
     }
   }
-  fingers.delete(event.pointerId);
+  fingers.delete(event.pointerId);wakeFrame();
 };
 canvas.onpointercancel=canvas.onlostpointercapture=event=>fingers.delete(event.pointerId);
-canvas.onwheel=event=>{event.preventDefault();zoom=clamp(zoom+event.deltaY*.015,2.2,24)};
+canvas.onwheel=event=>{event.preventDefault();zoom=clamp(zoom+event.deltaY*.015,2.2,24);wakeFrame()};
 
 let near,lit=true,ripples=[],sparks=[],owlFollows=false;
 byId('interact').onclick=()=>{if(near)interact(near)};
@@ -583,6 +588,7 @@ function constellation(){
   button('去冬夜星河画流星雨',()=>{location.href='/christmas-tree?paint=1#winter'},controls);
 }
 function interact(o){
+  wakeFrame();
   enableSound();
   if(o.id==='learn-crystal'){study.next('listening');return}
   if(o.id==='learn-desk'){study.next('writing');return}
@@ -666,6 +672,7 @@ function npcLocation(region,time){
 }
 function paint(now){
   const dt=Math.min(.12,last?(now-last)/1000:.016);last=now;
+  pendingGeometry=false;
   handMove=hand.sample(now)??handMove;
   const moveX=(pressed.has('d')||pressed.has('arrowright')?1:0)-(pressed.has('a')||pressed.has('arrowleft')?1:0)+joystick.x+handMove[0];
   const moveZ=(pressed.has('s')||pressed.has('arrowdown')?1:0)-(pressed.has('w')||pressed.has('arrowup')?1:0)+joystick.z+handMove[1];
@@ -728,7 +735,7 @@ function paint(now){
     document.querySelector('main').classList.toggle('eastern',current.realm==='eastern');
     if(!state.visited.includes(current.id))state.visited.push(current.id);
   }
-  if(now-lastSaved>1400&&!aboard&&!flight&&passable(x,z)){lastSaved=now;state.x=x;state.z=z;save()}
+  if(now-lastSaved>1400&&!aboard&&!flight&&(x!==state.x||z!==state.z)&&passable(x,z)){lastSaved=now;state.x=x;state.z=z;save()}
   const reach=flight?0:aboard?6:3.1;
   near=aboard?{id:'boat',name:'回到湖岸'}:worldObjects.filter(o=>canInteract(o)&&Math.hypot(o.x-x,o.z-z)<reach)
     .sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z))[0];
@@ -758,7 +765,7 @@ function paint(now){
   let loaded=0;
   for(const a of nearby){
     if(!chunks.has(a.id)){
-      if(loaded>=1)continue;
+      if(loaded>=1){pendingGeometry=true;continue;}
       chunks.set(a.id,engine.upload(makeArea(a)));loaded++;
     }
     engine.draw(chunks.get(a.id));
@@ -777,7 +784,7 @@ function paint(now){
   }
   const windowDistance=Math.hypot(x+27.7,z+4.48);
   if(!eastern&&windowDistance<18){
-    if(!windowSource&&!windowLoading)windowLoading=loadLibraryWindow().then(models=>{windowSource=models}).catch(console.error);
+    if(!windowSource&&!windowLoading)windowLoading=loadLibraryWindow().then(models=>{windowSource=models;wakeFrame()}).catch(console.error);
     if(windowSource){
       windowMeshes??=Object.fromEntries(Object.entries(windowSource).map(([level,model])=>[level,engine.upload(model)]));
       const highDetail=windowDistance<9&&effectiveQuality()!=='low';
@@ -813,7 +820,7 @@ function paint(now){
     engine.draw(props.spark,p.x+t*Math.sin(p.a)*3.2,1.5+Math.sin(Math.PI*t)*4,z+(p.z-z)+t*Math.cos(p.a)*3.2);
   }
   const weather=Math.floor((time+weatherOffset)/63)%4;
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&weather!==0){
+  if(!reducedMotion.matches&&weather!==0){
     const count=effectiveQuality()==='low'?12:28;
     for(let i=0;i<count;i++){
       const drift=(time*(weather===3?1.7:.42)+i*.81)%9;
@@ -830,16 +837,30 @@ function paint(now){
 }
 const stats=byId('performance');
 const presets=['low','standard','high'];
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<700;
 let automatic=mobile?0:1;
-let frameRequest=0,frameTimer=0,lastDraw=0,disposed=false;
+let frameRequest=0,frameTimer=0,lastDraw=0,disposed=false,invalidated=true,pendingGeometry=false;
+let inputUntil=0,lastPaintCost=0,wasActive=false;
 let sampleStart=0,frames=0,cpuTotal=0,lastAdjustment=0,idealDraw=0;
-let measure={fps:0,ms:0};
+let measure={fps:0,ms:0,cpu:0};
 function effectiveQuality(){return state.quality==='auto'?presets[automatic]:state.quality}
 function resetSamples(){sampleStart=performance.now();frames=0;cpuTotal=0;last=0;idealDraw=0}
 function cancelFrame(){
   cancelAnimationFrame(frameRequest);clearTimeout(frameTimer);
   frameRequest=0;frameTimer=0;
+}
+function activity(){
+  const active=Boolean(journey||goal||jump||joystick.x||joystick.z||handMove[0]||handMove[1]||movementKeys.some(key=>pressed.has(key))||
+    (flight&&height<23.95)||performance.now()<inputUntil);
+  const effects=Boolean(sparks.length||ripples.length||dayLantern||hand.status()!=='关闭');
+  return {active,effects};
+}
+function wakeFrame(){
+  invalidated=true;
+  inputUntil=performance.now()+220;
+  if(frameTimer){clearTimeout(frameTimer);frameTimer=0;idealDraw=0}
+  scheduleFrame();
 }
 function updateStats(){
   if(stats.hidden)return;
@@ -852,7 +873,8 @@ function updateStats(){
     '模型 '+counters.models+' · 纹理 0 · 已传输 '+Math.round(bytes/1024)+' KiB',
     '区域 '+(currentArea??'入口')+' · 区块 '+chunks.size+' · 桥段 '+bridgeChunks.size,
     '画质 '+(state.quality==='auto'?'自动 / ':'')+({low:'省电',standard:'平衡',high:'极致'}[effectiveQuality()]??'平衡'),
-    '渲染 '+(document.hidden||!panel.hidden?'暂停':engine?.compatible?'Canvas 兼容':'WebGL')+' · 手势 '+hand.status()
+    '渲染 '+(document.hidden||!panel.hidden?'暂停':engine?.compatible?'Canvas 兼容':'WebGL')+' · 手势 '+hand.status(),
+    '调度 '+(document.hidden||!panel.hidden?'暂停':activity().active?'操作中':reducedMotion.matches&&!activity().effects?'按需':'静止低频')+' · 绘制 CPU '+measure.cpu+' ms/帧'
   ].join('\n');
 }
 function scheduleFrame(){
@@ -863,11 +885,18 @@ function scheduleFrame(){
     return;
   }
   if(frameRequest||frameTimer)return;
-  const target=engine.compatible?24:({low:30,standard:45,high:60}[effectiveQuality()]??45);
+  const {active,effects}=activity();
+  const target=frameRate({quality:effectiveQuality(),compatible:engine.compatible,active,effects,reduced:reducedMotion.matches});
+  if(!target&&!invalidated&&!pendingGeometry){resetSamples();updateStats();return;}
+  if(active!==wasActive){resetSamples();wasActive=active;}
+  const rate=target||30;
+
   // Use the preceding display tick, and avoid adding a full display interval at each frame.
-  const interval=1000/target;
+  const interval=1000/rate;
   idealDraw=idealDraw?Math.max(idealDraw+interval,lastDraw+2):performance.now();
-  const delay=Math.max(0,idealDraw-performance.now()-3);
+  // Slow software rasterization needs idle time between frames as well.
+  const idleBudget=!active&&engine.compatible?lastDraw+lastPaintCost*2.25:0;
+  const delay=Math.max(0,Math.max(idealDraw,idleBudget)-performance.now()-3);
   const request=()=>{frameTimer=0;frameRequest=requestAnimationFrame(renderFrame)};
   if(delay>1)frameTimer=setTimeout(request,delay);else request();
 }
@@ -875,6 +904,7 @@ function renderFrame(now){
   frameRequest=0;
   if(disposed||document.hidden||!panel.hidden)return;
   const start=performance.now();
+  invalidated=false;
   try{paint(now)}
   catch(error){
     if(engine&&!engine.compatible){fallback();scheduleFrame();return}
@@ -885,12 +915,13 @@ function renderFrame(now){
   }
   lastDraw=now;
   if(!sampleStart)sampleStart=now;
-  frames++;cpuTotal+=performance.now()-start;
+  lastPaintCost=performance.now()-start;
+  frames++;cpuTotal+=lastPaintCost;
   const elapsed=now-sampleStart;
   if(elapsed>=2500){
     const fps=1000*frames/elapsed, cost=cpuTotal/frames;
-    if(frames>1)measure={fps:Math.round(fps),ms:(elapsed/frames).toFixed(1)};
-    if(state.quality==='auto'&&!engine.compatible&&now-lastAdjustment>=10000){
+    if(frames>1)measure={fps:Math.round(fps),ms:(elapsed/frames).toFixed(1),cpu:cost.toFixed(1)};
+    if(state.quality==='auto'&&activity().active&&!engine.compatible&&now-lastAdjustment>=10000){
       const slow=fps<[22,30,45][automatic]||cost>[25,17,14][automatic];
       const fast=fps>[25,37,55][automatic]&&cost<[8,7,6][automatic];
       const next=Math.min(mobile?1:2,Math.max(0,automatic+(slow?-1:fast?1:0)));
@@ -901,16 +932,22 @@ function renderFrame(now){
   }
   scheduleFrame();
 }
-document.addEventListener('visibilitychange',scheduleFrame);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){pressed.clear();joystick.x=joystick.z=0;scheduleFrame()}
+  else wakeFrame();
+});
+addEventListener('resize',wakeFrame);
+reducedMotion.addEventListener('change',wakeFrame);
 addEventListener('pagehide',event=>{
   cancelFrame();resetSamples();
   if(event.persisted)return;
-  disposed=true;engine?.destroy?.();chunks.clear();bridgeChunks.clear();
+  disposed=true;engine?.destroy?.(true);chunks.clear();bridgeChunks.clear();
+  engine=props=distantModel=windowMeshes=windowSource=models=distance=undefined;
 });
 addEventListener('pageshow',event=>{
   if(!event.persisted)return;
   try{study.sync(JSON.parse(localStorage.getItem(key))??{})}catch{}
-  scheduleFrame();
+  wakeFrame();
 });
 scheduleFrame();
 

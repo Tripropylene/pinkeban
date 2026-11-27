@@ -83,7 +83,11 @@ export function renderer(canvas){
     return {buffer,count:model.data.length/11,bounds:bounds(model.data)};
   }
   function dispose(model){gl.deleteBuffer(model.buffer);buffers.delete(model.buffer)}
-  function destroy(){for(const buffer of buffers)gl.deleteBuffer(buffer);buffers.clear();gl.deleteProgram(program)}
+  function destroy(release=false){
+    for(const buffer of buffers)gl.deleteBuffer(buffer);
+    buffers.clear();gl.deleteProgram(program);
+    if(release)gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
   function frame(eye,target,time,quality){
     draws=0;triangles=0;
     const density=Math.min(devicePixelRatio,quality==='high'?1.65:quality==='low'?.85:1.15);
@@ -126,7 +130,7 @@ export function compatibleRenderer(canvas){
   let sky,draws=0,modelCount=0;
   function frame(eye,target,time,mode){
     quality=mode;draws=0;
-    const density=Math.min(devicePixelRatio,1);
+    const density=Math.min(devicePixelRatio,mode==='low'?.85:1);
     w=Math.max(1,Math.round(canvas.clientWidth*density));h=Math.max(1,Math.round(canvas.clientHeight*density));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     const f=unit(sub(target,eye)),r=unit(cross(f,[0,1,0])),u=cross(r,f);

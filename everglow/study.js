@@ -75,20 +75,46 @@ export function createStudy({state,save,open,close,select,line,button,actions,sa
      button('返回学习手记',()=>hub(),actions());
    });
  }
- function candidates(groups,topic){
-   const available=groups.filter(group=>group.lang===language()&&(!topic||group.topic===topic)&&group.items.some(item=>!questionType||item.type===questionType));
+ function candidates(groups,topic,accept=item=>!questionType||item.type===questionType){
+   const available=groups.filter(group=>group.lang===language()&&(!topic||group.topic===topic)&&group.items.some(accept));
    const rank=Object.keys(levels);
    const desired=rank.indexOf(currentLevel());
    const distance=Math.min(...available.map(group=>Math.abs(rank.indexOf(group.level)-desired)));
    return available.filter(group=>Math.abs(rank.indexOf(group.level)-desired)===distance);
  }
- function next(topic){
+ function next(topic,newOnly=false){
    display('准备练习',async (groups,current)=>{
-     const items=candidates(groups,topic).flatMap(group=>group.items.filter(item=>!questionType||item.type===questionType).map(item=>({...item,group})));
+     const accept=item=>newOnly?Boolean(item.batch):!questionType||item.type===questionType;
+     const items=candidates(groups,topic,accept).flatMap(group=>group.items.filter(accept).map(item=>({...item,group})));
      const selected=pickStudy(items,data.results,data.recent);
      if(!selected){line('这个分类暂无题目。');button('返回学习手记',()=>hub(),actions());return}
      const questions=await load(selected.group.name);
-     if(current())render(questions.find(q=>q.id===selected.id),topic);
+     if(current())render(questions.find(q=>q.id===selected.id),topic,newOnly);
+   });
+ }
+ function statistics(){
+   display('题库统计',groups=>{
+     const rank=Object.keys(levels);
+     const total=groups.reduce((count,group)=>count+group.items.length,0);
+     line('当前共享题库共有 '+total+' 题。魔法学院、东方秘境和轻量学习均可在学习手记中使用。');
+     const table=document.createElement('table');
+     table.className='study-counts';
+     function row(values,tag,isHeader=false){
+       const tr=table.insertRow();
+       for(const [i,value] of values.entries()){
+         const cell=line(String(value),i===0||isHeader?'th':tag,tr);
+         if(cell.tagName==='TH')cell.scope=isHeader?'col':'row';
+       }
+     }
+     row(['分类',...rank,'合计','本批新增'],'th',true);
+     for(const [lang,name] of Object.entries(languages)){
+       const languageGroups=groups.filter(group=>group.lang===lang);
+       const count=k=>languageGroups.filter(group=>!k||group.level===k).reduce((n,group)=>n+group.items.length,0);
+       row([name,...rank.map(count),count(),languageGroups.flatMap(group=>group.items).filter(item=>item.batch).length],'td');
+     }
+     content.append(table);
+     line('综合知识使用难度档位。直接点击场景物件时，会按该物件的主题出题。').className='muted';
+     button('回到学习手记',()=>hub(),actions());
    });
  }
  function review(mode){
@@ -125,6 +151,8 @@ export function createStudy({state,save,open,close,select,line,button,actions,sa
      if(count>=10)line('成就 · 十题探索者');
      const nav=actions();
      button('随机挑战',()=>next(),nav);
+     button('练习本批新题',()=>next(undefined,true),nav);
+     button('题库统计',statistics,nav);
      button('错题本',()=>review('wrong'),nav);
      button('到期复习',()=>review('due'),nav);
      button('收藏',()=>review('favorites'),nav);
@@ -137,12 +165,12 @@ export function createStudy({state,save,open,close,select,line,button,actions,sa
      for(const [id,name] of Object.entries(topics))if(candidates(groups,id).length)button(name,()=>next(id),actions());
    });
  }
- function render(q,topic){
+ function render(q,topic,newOnly=false){
    open(topics[q.topic]+' · '+q.level);
    activeSince=Date.now();activeQuestion=q.id;
    data.resume=q.id;save();
    if(q.audio||q.modelAudio||q.topic==='speech')duck(true);
-   line(typeNames[q.type]).className='muted';
+   line([typeNames[q.type],q.batch?'本批新题':null].filter(Boolean).join(' · ')).className='muted';
    if(q.passage){const copy=line(q.passage,'blockquote');copy.dir='auto'}
    line(q.prompt).dir='auto';
    const audio=q.audio||q.modelAudio;
@@ -173,7 +201,7 @@ export function createStudy({state,save,open,close,select,line,button,actions,sa
        const source=document.createElement('a');source.href=q.source;source.target='_blank';source.rel='noopener noreferrer';source.className='word-source';source.textContent='查看词条来源';content.append(source);
      }else line(q.source).className='muted';
      const links=actions();
-     button('下一题',()=>next(topic),links);button('回到学习手记',()=>hub(),links);
+     button('下一题',()=>next(topic,newOnly),links);button('回到学习手记',()=>hub(),links);
    }
    if(q.type==='match'){
      const order=q.pairs.map((_,i)=>i);
