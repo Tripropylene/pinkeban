@@ -1,5 +1,0 @@
-CREATE TABLE group_lock_numbers (
-  number INTEGER PRIMARY KEY AUTOINCREMENT,
-  group_id TEXT NOT NULL UNIQUE,
-  locked_at INTEGER NOT NULL
-);
