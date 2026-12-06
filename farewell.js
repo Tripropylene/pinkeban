@@ -184,8 +184,8 @@
   // ===================== 2. Hero Video Controller (Random 2 Videos + Softer Volume) =====================
   let heroReadyToPlay = false;
   const HERO_VIDEOS = [
-    { src: './hero.mp4', poster: './hero-poster.jpg', position: 'center 45%' },
-    { src: './hero-aurora.mp4', poster: './hero-aurora-poster.jpg', position: 'center center' },
+    { src: './hero.mp4', poster: './hero-poster.jpg', position: 'center 56%', orientation: 'portrait' },
+    { src: './hero-aurora.mp4', poster: './hero-aurora-poster.jpg', position: 'center center', orientation: 'landscape' },
   ];
 
   function pickRandomHeroVideo() {
@@ -211,6 +211,8 @@
     const muteIcon = byId('hero-mute-icon');
 
     const chosen = pickRandomHeroVideo();
+    const heroStage = video.closest('.hero-stage');
+    if (heroStage) heroStage.dataset.orientation = chosen.orientation || 'landscape';
     video.poster = chosen.poster;
     video.src = chosen.src;
     video.style.objectPosition = chosen.position;
