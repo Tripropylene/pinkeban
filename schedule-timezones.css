@@ -1,0 +1,12 @@
+.class-timezone-toolbar { display: flex; justify-content: flex-end; margin-block: 0 .55rem; }
+.class-timezone-toolbar button { max-width: 100%; padding: .42rem .7rem; font-size: .875rem; }
+.class-timezone-dialog { width: min(430px, calc(100% - 2rem)); box-sizing: border-box; }
+.class-timezone-dialog form { display: grid; gap: .65rem; }
+.class-timezone-dialog h2, .class-timezone-dialog p { margin: 0; }
+.class-timezone-dialog label { display: grid; gap: .25rem; }
+.class-timezone-dialog input, .class-timezone-dialog select { width: 100%; min-width: 0; font-size: 1rem; }
+.class-timezone-dialog .timezone-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.class-schedule-heading { margin: .22rem 0; color: var(--muted); font-size: .875rem; }
+.class-schedule-reference { display: block; color: var(--muted); font-size: .8rem; }
+[data-class-schedule] { margin-block: .4rem .65rem; }
+[data-class-schedule] ul { margin-block: .15rem; }

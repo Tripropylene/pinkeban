@@ -1,8 +1,10 @@
 const enrollmentRulesVersion = '2026-11-21-v7';
-const enrollmentReadDelay = 10000;
+const enrollmentReadDelay = 3000;
 const enrollmentConsentLifetime = 30 * 60 * 1000;
 const enrollmentRequiredAnswers = 3;
+const enrollmentRequiredReviews = 3;
 const enrollmentDraftPrefix = enrollmentRulesVersion + ':';
+const enrollmentWaiverVersion = enrollmentRulesVersion + '-waived';
 
 function randomEnrollmentItem(items) {
   return items[crypto.getRandomValues(new Uint32Array(1))[0] % items.length];
@@ -28,6 +30,25 @@ function enrollmentQuestionText([topic, variant]) {
   return { question, options };
 }
 
+async function hasCompletedEnrollmentReviews(db, visitor) {
+  const result = await db.prepare(`
+    WITH owner AS (
+      SELECT COALESCE((SELECT profile_visitor FROM student_profile_links WHERE visitor = ?1), ?1) AS id
+    )
+    SELECT COUNT(*) AS completed FROM (
+      SELECT 1 FROM enrollment_consents AS consent
+      WHERE consent.visitor IN (
+        SELECT id FROM owner
+        UNION ALL
+        SELECT link.visitor FROM student_profile_links AS link JOIN owner ON link.profile_visitor = owner.id
+      )
+      AND consent.version = ?2 AND consent.confirmed_at IS NOT NULL AND consent.used_at IS NOT NULL
+      LIMIT ?3
+    )
+  `).bind(visitor, enrollmentRulesVersion, enrollmentRequiredReviews).first();
+  return result.completed >= enrollmentRequiredReviews;
+}
+
 async function handleEnrollmentConsent(db, path, data, visitor, headers) {
   const now = Date.now();
   if (path === '/api/rules-start') {
@@ -35,13 +56,24 @@ async function handleEnrollmentConsent(db, path, data, visitor, headers) {
     const groupId = data.purpose === 'join' ? data.id : null;
     if (data.purpose === 'join' && !idPattern.test(groupId ?? '')) return problem('班级不存在。', 404);
     const token = crypto.randomUUID();
+    const cleanup = db.prepare('DELETE FROM enrollment_consents WHERE visitor = ? AND used_at IS NULL AND issued_at < ?')
+      .bind(visitor,now-enrollmentConsentLifetime);
+    if (await hasCompletedEnrollmentReviews(db, visitor)) {
+      await db.batch([
+        cleanup,
+        db.prepare(`INSERT INTO enrollment_consents
+          (token,visitor,purpose,group_id,version,issued_at,confirmed_at) VALUES (?,?,?,?,?,?,?)`)
+          .bind(token,visitor,data.purpose,groupId,enrollmentWaiverVersion,now,now),
+      ]);
+      return reply({ token, reviewRequired:false },200,headers);
+    }
     const questions = [];
     while (questions.length < enrollmentRequiredAnswers) {
       questions.push(sampleEnrollmentQuestion(questions.map(([topic]) => topic)));
     }
     const draft = enrollmentDraftPrefix + JSON.stringify({ correctCount:0, questions });
     await db.batch([
-      db.prepare('DELETE FROM enrollment_consents WHERE visitor = ? AND used_at IS NULL AND issued_at < ?').bind(visitor,now-enrollmentConsentLifetime),
+      cleanup,
       db.prepare('INSERT INTO enrollment_consents (token,visitor,purpose,group_id,version,issued_at) VALUES (?,?,?,?,?,?)')
         .bind(token,visitor,data.purpose,groupId,draft,now),
     ]);
@@ -55,7 +87,7 @@ async function handleEnrollmentConsent(db, path, data, visitor, headers) {
     WHERE token = ? AND visitor = ? AND used_at IS NULL AND issued_at > ?`)
     .bind(data.token,visitor,now-enrollmentConsentLifetime).first();
   if (!entry) return problem(expired,409);
-  if (entry.issued_at > now-enrollmentReadDelay) return problem('请完整阅读报名须知至少 10 秒。',409);
+  if (entry.issued_at > now-enrollmentReadDelay) return problem('请完整阅读报名须知至少 ' + enrollmentReadDelay / 1000 + ' 秒。',409);
 
   const draft = entry.version.startsWith(enrollmentDraftPrefix)
     ? JSON.parse(entry.version.slice(enrollmentDraftPrefix.length))
@@ -99,7 +131,7 @@ async function validEnrollmentConsent(db, data, visitor, purpose) {
   if (!idPattern.test(data.rulesToken ?? '')) return false;
   return Boolean(await db.prepare(`SELECT 1 FROM enrollment_consents
     WHERE token = ? AND visitor = ? AND purpose = ? AND group_id IS ?
-      AND version = ? AND confirmed_at IS NOT NULL AND used_at IS NULL AND issued_at > ?`)
+      AND version IN (?,?) AND confirmed_at IS NOT NULL AND used_at IS NULL AND issued_at > ?`)
     .bind(data.rulesToken,visitor,purpose,purpose==='join' ? data.id : null,
-      enrollmentRulesVersion,Date.now()-enrollmentConsentLifetime).first());
+      enrollmentRulesVersion,enrollmentWaiverVersion,Date.now()-enrollmentConsentLifetime).first());
 }

@@ -19,8 +19,8 @@ const officialGroups = [
       },
       {
         "day": 5,
-        "start": "18:00",
-        "end": "20:00"
+        "start": "20:00",
+        "end": "22:00"
       }
     ],
     "capacity": 10
@@ -567,7 +567,16 @@ const officialGroups = [
   }
 ];
 const officialMetadata = new Map(officialGroups.map(group => [group.id, group]));
-async function importOfficialGroups(db) {
+let officialGroupImport;
+function importOfficialGroups(db) {
+  if (!officialGroupImport) {
+    officialGroupImport = ensureOfficialGroups(db)
+      .catch(error => { officialGroupImport = null; throw error; });
+  }
+  return officialGroupImport;
+}
+
+async function ensureOfficialGroups(db) {
   if (await db.prepare('SELECT 1 FROM site_imports WHERE name = ?').bind(importName).first()) return;
   const now = Date.now();
   const upsert = db.prepare(`INSERT INTO groups (id, creator, kind, language, level, schedule, capacity, created_at)

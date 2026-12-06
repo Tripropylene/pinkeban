@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>语言小班</title>
+<script>
+let firstPublicGroups = location.pathname === '/' && new URLSearchParams(location.search).get('lang') !== 'ar'
+  ? fetch('/api/groups', { priority: 'high' }).catch(() => null)
+  : null;
+</script>
 <style>
 :root {
   color-scheme: light;
@@ -249,8 +254,6 @@ input:focus, select:focus { background: var(--surface); }
 .lookup-form { display: flex; align-items: end; gap: 9px; margin: 16px 0 10px; }
 .lookup-form label { flex: 1; }
 .lookup-match, .manage-tools { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
-.class-note { margin: 0; padding: 8px 10px; border-left: 2px solid var(--accent); color: var(--ink); }
-.class-note span { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 dialog textarea { font-family: inherit; resize: vertical; }
 .lookup-match .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .manage-tools { color: var(--muted); font-size: 13px; }
@@ -263,6 +266,9 @@ dialog::backdrop { background: #1f2c49a6; }
 .dialog-head { margin-bottom: 13px; }
 .dialog-head button { min-height: 36px; }
 .form-foot { justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.class-fee-note { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.class-fee-note p { margin: 0; }
+.class-fee-note p + p { margin-top: 4px; }
 #join-summary { margin: 0 0 14px; padding: 10px 12px; border-radius: 9px; background: var(--tint); color: var(--ink); }
 #join-form label, .create-label { margin-top: 12px; }
 #join-form .form-foot button, #create-form > .form-foot button { width: 100%; }
@@ -504,9 +510,6 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 .level-note { font-size: 13px; line-height: 1.7; }
 .card ul { margin: 17px 0; padding: 14px; gap: 7px; font-size: 14px; border-radius: 15px; background: #f3f5f0; }
 .schedule-day { min-width: 43px; }
-.class-note { border-left: 3px solid #c0cfbe; background: #f6f8f2; border-radius: 0 12px 12px 0; font-size: 14px; padding: 12px; margin-bottom: 14px; }
-.class-note strong { font-weight: 600; color: #59715e; }
-.class-note span { margin-top: 4px; }
 .class-lock-notice { font-size: 13px; padding-bottom: 12px; }
 .seat-progress { height: 5px; border-radius: 5px; background: #e7ede5; margin: 4px 0 20px; overflow: hidden; }
 .seat-progress span { display: block; height: 100%; border-radius: inherit; background: #85a58c; }
@@ -837,6 +840,8 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   html[lang="en"] .home-menu-actions > a { max-width: none; font-size: 14px; }
 }
 /* HERO_ATMOSPHERE_CSS */
+/* HOLIDAY_THEME_CSS */
+/* CLASS_TIMEZONE_CSS */
 </style>
 </head>
 <body>
@@ -850,10 +855,12 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <div class="hero">
       <div class="hero-aurora" aria-hidden="true"></div>
       <div class="hero-pinpoints" aria-hidden="true"></div>
+      <div class="hero-sleigh" aria-hidden="true"></div>
       <div class="hero-sagittarius" aria-hidden="true"><span style="left:8%;top:58%;width:23.585%;transform:rotate(-32.005deg)"></span><span style="left:28%;top:38%;width:17.493%;transform:rotate(-59.036deg)"></span><span style="left:37%;top:14%;width:23.585%;transform:rotate(32.005deg)"></span><span style="left:57%;top:34%;width:29.108%;transform:rotate(175.073deg)"></span><span style="left:57%;top:34%;width:23.135%;transform:rotate(-6.203deg)"></span><span style="left:80%;top:30%;width:15.525%;transform:rotate(49.899deg)"></span><span style="left:90%;top:49%;width:21.149%;transform:rotate(161.030deg)"></span><span style="left:70%;top:60%;width:20.810%;transform:rotate(-128.660deg)"></span><span style="left:70%;top:60%;width:20.156%;transform:rotate(119.745deg)"></span><span style="left:60%;top:88%;width:26.741%;transform:rotate(-166.483deg)"></span><span style="left:34%;top:78%;width:25.710%;transform:rotate(-103.496deg)"></span><span style="left:34%;top:78%;width:37.717%;transform:rotate(-17.354deg)"></span><i style="left:8%;top:58%"></i><i style="left:28%;top:38%"></i><i style="left:37%;top:14%"></i><i style="left:57%;top:34%"></i><i style="left:80%;top:30%"></i><i style="left:90%;top:49%"></i><i style="left:70%;top:60%"></i><i style="left:60%;top:88%"></i><i style="left:34%;top:78%"></i></div>
       <canvas class="hero-wind" aria-hidden="true" hidden></canvas>
       <div class="hero-sky" aria-hidden="true" hidden>
       </div>
+      <button class="hero-touch" type="button" aria-label="点亮首页星空" hidden></button>
       <div class="hero-copy"><h1 id="title" hidden></h1><p id="intro" hidden></p></div>
     </div>
   </div>
@@ -886,10 +893,11 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <summary>协助学员找回资料</summary>
     <form id="admin-profile-recovery-form">
       <label>学员编号<input name="studentId" required maxlength="15" autocomplete="off" placeholder="LC-…"></label>
-      <p class="subtle">请先核对学员身份，再将恢复码私发给本人。恢复码 30 分钟内有效，仅可使用一次。</p>
+      <p class="subtle">请先核对学员身份，再将恢复码私发给本人。恢复码 24 小时内有效，仅可使用一次。</p>
       <button type="submit">生成一次性恢复码</button>
       <p id="admin-profile-recovery-status" class="notice" role="status"></p>
       <output id="admin-profile-recovery-code" class="user-content" dir="ltr"></output>
+      <button type="button" id="copy-admin-profile-recovery-code" hidden>复制恢复码</button>
     </form>
   </details>
   <div class="section-head">
@@ -899,27 +907,32 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     </div>
     <div class="head-actions"><button id="refresh" type="button">刷新</button><button id="open-roster-export" hidden type="button">导出班级名单</button><button id="export-all-rosters" hidden type="button">导出全部学员和报名记录</button><button id="open-create" type="button">自由新建班级</button></div>
   </div>
+  <div id="class-timezone-toolbar" class="class-timezone-toolbar" data-user-content><button id="class-timezone-trigger" type="button" aria-haspopup="dialog" hidden></button></div>
   <div class="browse-controls"><section class="profile-entry" id="profile-entry" aria-label="个人资料"><button id="open-profile" type="button">填写 / 修改资料</button><span id="profile-entry-status" role="status" hidden></span></section>
-  <details id="filter-panel" class="filter-panel"><summary><span>筛选班级</span><span class="filter-timezone">北京时间</span></summary>
+  <details id="filter-panel" class="filter-panel"><summary><span>筛选班级</span><span id="filter-timezone" class="filter-timezone" data-user-content></span></summary>
   <div class="filters" id="filters">
     <label class="course-field">语种<select id="language-filter"><option value="">全部语言</option></select></label>
     <label>成班状态<select id="class-status-filter"><option value="">全部班级</option><option value="formed">已成班</option><option value="locked">已锁班</option><option value="open">未成班</option><option value="1">差1人成班</option><option value="2">差2人成班</option><option value="3">差3人成班</option></select></label>
-    <label>班型<select id="capacity-filter"><option value="">全部班型</option><option value="5">5人班</option><option value="6-9">6–9人班</option><option value="10">10人班</option></select></label>
+    <label>班型<select id="capacity-filter"><option value="">全部班型</option><option value="1">1人班</option><option value="2">2人班</option><option value="3">3人班</option><option value="4">4人班</option><option value="5">5人班</option><option value="6-9">6–9人班</option><option value="10">10人班</option></select></label>
     <label>级别<select id="level-filter"><option value="">全部级别</option></select></label>
     <label>上课频次<select id="frequency-filter"><option value="">全部频次</option><option value="1">每周1次</option><option value="2">每周2次</option><option value="3">每周3次</option><option value="4">每周4次</option><option value="5">每周5次</option></select></label>
     <label>上课日<select id="day-filter"><option value="">任意星期</option></select></label>
     <label>上课时间<select id="time-filter"><option value="">全部时段</option></select></label>
   </div>
   <div class="filter-actions" hidden>
+    <button class="ambient-egg filter-star" type="button" aria-label="点亮筛选星星" hidden>✧</button>
     <button id="open-quick-match" type="button"><span class="quick-match-icon" aria-hidden="true">⚡︎</span><span>快速拼班</span></button>
     <p class="quick-match-hint"><span aria-hidden="true">←</span><span>查看自己的协调方案</span></p>
   </div>
   </details>
   </div>
   <p class="notice" id="status" role="status" hidden></p>
-  <div class="cards" id="cards" aria-live="polite"><p class="empty">正在加载班级…</p></div>
+  <div class="cards" id="cards" aria-live="polite"><p class="browse-preview-status" role="status">正在加载班级…</p>
+    <div class="card browse-placeholder" aria-hidden="true"></div>
+    <div class="card browse-placeholder" aria-hidden="true"></div>
+    <div class="card browse-placeholder" aria-hidden="true"></div></div>
 </main>
-<footer class="wrap footer"><span>语言小班</span><span>所有上课时间均为北京时间</span></footer>
+<footer class="wrap footer"><span>语言小班</span><span id="class-timezone-footer">班级按北京时间排课</span></footer>
 <!-- CLASS_TIMELINE_DIALOG -->
 <!-- CLASS_TIMELINE_TEMPLATES -->
 <dialog id="quick-match-modal" aria-labelledby="match-title">
@@ -930,7 +943,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
       placeholder="请输入报名昵称、英文名或微信 ID"></label>
     <button id="match-submit" type="submit" class="primary">查看我的协调方案</button>
   </form>
-  <p class="subtle">所有上课时间均为北京时间</p>
+  <p class="subtle">快速拼班方案按北京时间比较</p>
   <p id="match-status" role="status"></p>
   <div id="match-results"></div>
   <div class="match-actions">
@@ -938,9 +951,12 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   </div>
 </dialog>
 <dialog id="rules-modal" aria-labelledby="rules-title">
-  <div class="dialog-head"><h2 id="rules-title">报名前请确认</h2><button data-dismiss type="button">关闭</button></div>
+  <div class="dialog-head rules-header">
+    <div class="rules-heading"><h2 id="rules-title" tabindex="-1" autofocus>报名前请确认</h2><button class="ambient-egg rules-bell" type="button" aria-label="轻摇铃铛" hidden></button></div>
+    <button class="rules-close" data-dismiss type="button">关闭</button>
+  </div>
   <div class="rules-copy">
-    <ul><!-- ENROLLMENT_RULES --></ul>
+    <ul class="rules-sections"><!-- ENROLLMENT_RULES --></ul>
     <div id="rules-end" aria-hidden="true"></div>
   </div>
   <div class="rules-progress">
@@ -971,14 +987,13 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   <p class="notice" id="profile-import-notice" hidden>已带入已有资料，请分别核对姓、名，以及邮箱和 WhatsApp 后保存。</p>
 
   <form id="profile-form">
-    <p class="subtle">已填过总表但未显示资料？填写与总表一致的微信号、英文名、邮箱和 WhatsApp，保存时可验证并关联原导入资料。</p>
+    <p class="subtle">已经报名的同学，请使用报名时的微信号和英文名。若提示资料已存在，请用原管理码找回，或私下联系组织者。</p>
     <label>微信昵称<input name="nickname" maxlength="20" autocomplete="nickname" required><small class="field-help">填写你的微信显示名</small></label>
     <label>微信号<input name="wechat" minlength="2" maxlength="32" required autocapitalize="none" spellcheck="false"><small class="field-help">填写可添加好友的微信号</small></label>
 <div class="profile-name-row"><label>姓（拼音）<input name="familyName" maxlength="50" required autocomplete="family-name" placeholder="只填姓，例如 Chen"></label><label>名（拼音）<input name="givenName" maxlength="50" required autocomplete="given-name" placeholder="只填名，例如 Xiaoyu"></label></div><p class="subtle">姓和名分别填写，不区分大小写，请勿把全名填在同一栏。</p><p id="profile-original-name" class="subtle"></p>
     <label>英文名<input name="englishName" maxlength="60" required><small class="field-help">用于班级名单，方便同学互相认识。</small></label>
     <label>邮箱<input name="email" type="email" maxlength="254" required autocomplete="email" autocapitalize="none" spellcheck="false"></label>
-<div class="profile-phone-row"><label>国家区号<input name="whatsappCountryCode" type="tel" maxlength="5" placeholder="+86" autocomplete="tel-country-code" inputmode="tel"></label><label>WhatsApp 号码<input name="whatsappNationalNumber" type="tel" maxlength="15" placeholder="不含国家区号" autocomplete="tel-national" inputmode="numeric"></label></div><small class="field-help">区号与号码分开填写，号码仅填数字</small><p id="profile-original-whatsapp" class="subtle"></p>
-    <label class="enrollment-confirm"><input name="whatsappPending" type="checkbox">暂未开通 WhatsApp</label>
+<div class="profile-phone-row"><label>国家区号<input name="whatsappCountryCode" type="tel" maxlength="5" placeholder="+86" autocomplete="tel-country-code" inputmode="tel" required></label><label>WhatsApp 号码<input name="whatsappNationalNumber" type="tel" maxlength="15" placeholder="不含国家区号" autocomplete="tel-national" inputmode="numeric" required></label></div><small class="field-help">区号与号码分开填写，号码仅填数字。还没注册 WhatsApp 的话，先填写你自己的手机号，之后用同一个号码注册。</small><p id="profile-original-whatsapp" class="subtle"></p>
     <label class="enrollment-confirm"><input name="consent" type="checkbox" required>我同意将资料提供给学校，用于报名、排课及课程联系</label>
     <p id="profile-status" class="notice" role="status"></p>
     <button id="open-profile-recovery" type="button" hidden>找回已有资料</button>
@@ -991,7 +1006,6 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <button id="copy-profile-code" type="button">复制管理码</button>
     <p id="profile-copy-status" role="status" class="subtle"></p>
   </details>
-  <button id="profile-continue" class="primary" type="button" hidden>继续报名 / 建班</button>
 </dialog>
 <dialog id="create-modal" aria-labelledby="create-title">
   <div class="dialog-head"><h2 id="create-title">发起新班</h2><button data-dismiss type="button">关闭</button></div>
@@ -1001,12 +1015,12 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
     <div class="create-fields"><label>科目<select name="language" id="create-language" required></select></label><label>授课等级<select name="level" id="create-level" required></select></label></div>
     <p class="subtle">口语按所选等级上课，请选择你希望参加的实际授课等级。</p>
     <div class="create-fields">
-      <label>班级人数<select name="capacity" id="create-capacity"><option value="10">10 人班</option><option value="5">5 人班</option><option value="6">6 人班</option><option value="7">7 人班</option><option value="8">8 人班</option><option value="9">9 人班</option></select></label>
+      <label>班级人数<select name="capacity" id="create-capacity" aria-describedby="create-class-fees"><option value="1">1 人班（一对一）</option><option value="2">2 人班</option><option value="3">3 人班</option><option value="4">4 人班</option><option value="5">5 人班</option><option value="6">6 人班</option><option value="7">7 人班</option><option value="8">8 人班</option><option value="9">9 人班</option><option value="10" selected>10 人班</option></select></label>
       <label>每周次数<select name="frequency" id="create-frequency"><option value="1">每周1次</option><option value="2" selected>每周2次</option><option value="3">每周3次</option><option value="4">每周4次</option><option value="5">每周5次</option></select></label>
     </div>
+    <div id="create-class-fees" class="class-fee-note"></div>
     <fieldset class="create-slots"><legend>每周固定时段 · 北京时间</legend><div id="create-slots"></div></fieldset>
     <p class="subtle">北京时间15:00起，每次连续2小时，最晚24:00结束；开始时间可选整点或半点。时段不可重叠；与已加入班级冲突时无法发起。</p>
-    <label class="create-label">发起人备注（选填）<textarea name="note" rows="3" maxlength="300" placeholder="例如：希望一起练口语，每周课后可以找时间复习。"></textarea></label>
     <p class="subtle">最多 300 字，公开显示在班级卡片上。请勿填写联系方式。</p>
     <label class="create-label">微信昵称<input name="nickname" maxlength="20" required></label>
     <label class="create-label">微信号<input name="wechat" minlength="2" maxlength="32" required autocapitalize="none" spellcheck="false"></label>
@@ -1034,18 +1048,9 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   <form id="capacity-form">
     <p id="capacity-summary"></p>
     <label>满员人数<select id="edit-capacity" required></select></label>
-    <p class="subtle">可选 5–10 人，须至少容纳当前报名人数。达到满员人数后开始 24 小时锁班计时。增加人数至未满员时，重新满员后重新计时。</p>
+    <p class="subtle">可选 1–10 人，须至少容纳当前报名人数。达到满员人数后开始 24 小时锁班计时。增加人数至未满员时，重新满员后重新计时。</p>
     <p id="capacity-status" class="notice" role="status"></p>
     <div class="form-foot"><button class="primary" type="submit">保存人数</button></div>
-  </form>
-</dialog>
-<dialog id="note-modal" aria-labelledby="note-title">
-  <div class="dialog-head"><h2 id="note-title">编辑发起人备注</h2><button data-dismiss type="button">关闭</button></div>
-  <form id="note-form">
-    <label><span id="note-label">班级备注</span><textarea id="note-text" rows="4" maxlength="300"></textarea></label>
-    <p class="subtle">最多 300 字，公开显示在班级卡片上。请勿填写联系方式。留空保存即可移除备注。</p>
-    <p id="note-status" class="notice" role="status"></p>
-    <div class="form-foot"><button class="primary" type="submit">保存备注</button></div>
   </form>
 </dialog>
 <dialog id="cancel-modal" aria-labelledby="cancel-title">
@@ -1064,6 +1069,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   <div class="dialog-head"><h2 id="join-title">加入拼班</h2><button data-dismiss type="button">关闭</button></div>
   <form id="join-form">
     <p class="subtle" id="join-summary"></p>
+    <div id="join-class-fees" class="class-fee-note"></div>
 
     <label>微信昵称<input name="nickname" maxlength="20" placeholder="微信显示名" aria-describedby="join-nickname-help" required><small id="join-nickname-help" class="field-help">填写你的微信显示名</small></label>
     <label>微信号<input name="wechat" minlength="2" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="微信号" aria-describedby="join-wechat-help" required><small id="join-wechat-help" class="field-help">填写可添加好友的微信号</small></label>
@@ -1084,7 +1090,7 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
 
 <dialog id="discussion-modal" aria-labelledby="discussion-title">
   <div class="dialog-head"><h2 id="discussion-title">班级讨论</h2><button data-dismiss type="button">关闭</button></div>
-  <p class="subtle">讨论内容公开可见，请勿填写微信号、手机号等私密信息。时间均为北京时间。</p>
+  <p class="subtle">讨论内容公开可见，请勿发布价格、付款信息或个人联系方式。时间均为北京时间。</p>
   <p class="subtle" id="discussion-identity"></p>
   <details class="manage-tools"><summary>换设备？使用报名管理码验证</summary>
     <label>报名管理码<input id="discussion-code" maxlength="36" autocapitalize="none" spellcheck="false" placeholder="填写自己的报名管理码"></label>
@@ -1101,7 +1107,10 @@ html[lang="en"] #home-menu #open-class-timeline span[lang="en"] { display: inlin
   </form>
 </dialog>
 
+<a class="light-study-entry" href="/everglow/study.html">✧ 轻量学习</a>
+<!-- CHRISTMAS_RUNNER -->
 <script>
+/* CLASS_TIMEZONE_JS */
 const languages = ['雅思', '英语口语', '法语', '德语', '西班牙语', '阿拉伯语', '日语'];
 const days = ['周一','周二','周三','周四','周五','周六','周日'];
 const lookupPage = location.pathname === '/my-class';
@@ -1113,6 +1122,10 @@ let groups = [];
 let admin = false;
 let joinId;
 let joinRulesToken = null;
+const replacementLink = location.hash.match(/^#replacement=(?:(31cc5318-be3e-4f16-b268-9484a84b7e63|89e53aa5-0094-4415-a90b-297d781f6caf|0e7d4f90-5bd4-409d-9728-39fc9faf0e9e|2110df54-ef09-482a-9bd5-5a3f533876e7|1373c734-af28-4aa4-9c03-e4a39b1b0979|73d68979-9951-58e4-ab3b-7b26b13a3319|a9e290e9-a014-4403-ac1e-ec0f6e32ef79):)?([a-f0-9]{48})$/);
+const reservedReplacementGroup = replacementLink?.[1] ?? '0e4d35b8-4f9b-4201-8bc3-99bdf773f6f5';
+const replacementCode = replacementLink?.[2];
+
 let createRulesToken = null;
 let loaded = false;
 
@@ -1139,8 +1152,10 @@ function notice(message, good = false) {
 }
 async function api(path, data) {
   // Let the first profile request establish the browser identity before any other API calls.
-  if (path !== 'profile') await profileReady;
-  const response = await fetch('/api/' + path, data === undefined ? {} : {
+  if (profileReady) await profileReady;
+  const early = path === 'groups' && data === undefined ? firstPublicGroups : null;
+  if (early) firstPublicGroups = null;
+  const response = (early && await early) || await fetch('/api/' + path, data === undefined ? {} : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
   const result = await response.json();
@@ -1152,19 +1167,24 @@ async function api(path, data) {
 /* STUDENT_PROFILE_UI */
 /* ENROLLMENT_RULES_UI */
 /* SHARED_STORY_MOTION */
-function showCardNote(node, note) {
-  const block = node.querySelector('.class-note');
-  block.hidden = !note;
-  block.querySelector('span').textContent = note || '';
+/* CHRISTMAS_RUNNER_SCRIPT */
+function renderClassFees(target, capacity) {
+  target.replaceChildren(el('p', '整班学费按 10 人班总价收取，由最终确认的学员均摊。'));
+  if (capacity === 1) {
+    target.append(el('p', '1 人班为一对一，可指定老师。请联系班级协调员安排。'));
+  }
 }
 
-function card(group, { canEditNote = false, showManagementHelp = false, managementCode = '' } = {}) {
+function card(group, { canEditClass = false, showManagementHelp = false, managementCode = '' } = {}) {
+  const winterTheme = document.body.hasAttribute('data-holiday-theme');
   const node = el('article', undefined, 'card');
   node.id = 'g-' + group.id;
   node.dataset.language = group.language;
   node.dataset.groupId = group.id;
   if (group.lockAt != null) node.dataset.lockAt = group.lockAt;
   const full = group.occupied >= group.capacity;
+  const openForReplacements = (group.acceptsReplacements || Boolean(replacementCode && group.id === reservedReplacementGroup)) && !full;
+  if (openForReplacements) node.dataset.openForReplacements = '';
   const top = el('div', undefined, 'top');
   top.append(el('span', group.language, 'tag'), el('span', '每周 ' + group.schedule.length + ' 次 · 满员 ' + group.capacity + ' 人', 'frequency'));
   const details = el('div', undefined, 'class-level');
@@ -1178,27 +1198,37 @@ function card(group, { canEditNote = false, showManagementHelp = false, manageme
     const heading = el('div', undefined, 'card-heading');
     const copy = el('div');
     copy.append(top, title, details);
-    const illustration = el('div', undefined, 'class-illustration');
-    illustration.setAttribute('aria-hidden', 'true');
-    for (const slot of group.illustrations) {
-      const tile = el('span');
-      tile.style.setProperty('--art-x', (slot % 4) * 100 / 3 + '%');
-      tile.style.setProperty('--art-y', Math.floor(slot / 4) * 100 / 3 + '%');
-      illustration.append(tile);
+    if (winterTheme && document.body.dataset.page === 'home') {
+      heading.append(copy, smallClassIllustration(group));
+    } else {
+      const illustration = el('div', undefined, 'class-illustration');
+      illustration.setAttribute('aria-hidden', 'true');
+      for (const slot of winterTheme ? [] : group.illustrations) {
+        const tile = el('span');
+        tile.style.setProperty('--art-x', (slot % 4) * 100 / 3 + '%');
+        tile.style.setProperty('--art-y', Math.floor(slot / 4) * 100 / 3 + '%');
+        illustration.append(tile);
+      }
+      heading.append(copy, illustration);
+      if (winterTheme) addSceneEasterEggs(heading, illustration, group.language);
     }
-    heading.append(copy, illustration);
     node.append(heading);
   } else {
     node.append(top, title, details);
   }
   if (group.entryLevel) node.append(el('p', group.entryLevel + ' 学员可加入，按 ' + group.level + ' 等级上课。', 'level-note'));
-  const schedule = el('ul');
-  group.schedule.forEach(s => { const row = el('li'); row.append(el('span', days[s.day - 1], 'schedule-day'), el('span', s.start + '–' + s.end, 'schedule-time')); schedule.append(row); });
+  if (!adminPage) {
+    const fees = el('div', undefined, 'class-fee-note');
+    renderClassFees(fees, group.capacity);
+    node.append(fees);
+  }
+  const schedule = classSchedule(group.schedule);
   const bottom = el('div', undefined, 'bottom');
   const actions = el('div', undefined, 'actions');
   const count = el('div', undefined, 'member-count');
   count.append(el('strong', group.occupied), el('span', '人已加入'));
-  bottom.append(count, actions);
+  if (!winterTheme) bottom.append(count);
+  bottom.append(actions);
   actions.append(button('查看同学', () => showMembers(group)));
   const enrollmentAction = (label, action, style) => {
     const control = button(label, action, style);
@@ -1211,32 +1241,43 @@ function card(group, { canEditNote = false, showManagementHelp = false, manageme
   if (showManagementHelp && !group.joined) {
     actions.append(enrollmentAction('验证报名信息并取消', () => openCancel(group, '', true)));
   }
-  if (!adminPage && !lookupPage && !group.joined && !full) actions.append(enrollmentAction('加入拼班', () => openJoin(group), 'primary'));
-  if (!adminPage && !lookupPage && !group.joined && full) { const closed = enrollmentAction('名额已满', () => {}, 'primary'); closed.disabled = true; actions.append(closed); }
+  if (!adminPage && !lookupPage && !group.joined && !full) {
+    const join = enrollmentAction(openForReplacements ? '报名补位' : '加入拼班', () => openJoin(group), 'primary');
+    if (openForReplacements) join.dataset.replacementJoin = '';
+    actions.append(join);
+  }
+  if (!adminPage && !lookupPage && !group.joined && full) { const closed = enrollmentAction('名额已满', () => {}, 'primary'); closed.disabled = true; delete closed.dataset.enrollmentAction; actions.append(closed); }
   if (!adminPage && !lookupPage && matchRecruiting(group)) {
     const quickMatch = button('快速拼班', () => openQuickMatch(group.id));
     quickMatch.dataset.quickMatch = '';
     actions.append(quickMatch);
   }
-  const note = el('p', undefined, 'class-note');
-  note.append(el('strong', '发起人备注'), el('span'));
-  if (canEditNote) {
-    actions.append(button('编辑备注', () => openNote(group, note.querySelector('span').textContent, managementCode)));
+  if (canEditClass) {
     actions.append(enrollmentAction('修改满员人数', () => openCapacity(group, managementCode)));
     if (!full) actions.append(enrollmentAction('修改上课时间', () => openSchedule(group, managementCode)));
   }
   const lockNotice = el('p', '', 'subtle class-lock-notice');
   const progress = el('div', undefined, 'seat-progress');
   progress.setAttribute('aria-hidden', 'true');
-  const progressFill = el('span');
-  progressFill.style.width = Math.min(100, group.occupied / group.capacity * 100) + '%';
-  progress.append(progressFill);
+  if (!drawSeatStars(progress, group)) {
+    const progressFill = el('span');
+    progressFill.style.width = Math.min(100, group.occupied / group.capacity * 100) + '%';
+    progress.append(progressFill);
+  }
   node.dataset.filled = String(full);
-  const discussionButton = button('班级讨论 · 评论与回复', () => openDiscussion(group, managementCode), 'discussion-entry');
+  if (winterTheme && !full && group.capacity - group.occupied <= 2) {
+    node.dataset.nearFull = '';
+  }
+  const discussionButton = button(winterTheme ? '班级讨论' : '班级讨论 · 评论与回复', () => openDiscussion(group, managementCode), 'discussion-entry');
   styleDiscussionEntry(discussionButton, group);
-  node.append(schedule, note, discussionButton, lockNotice, progress, bottom);
+  if (winterTheme) {
+    const meta = el('div', undefined, 'card-foot-meta');
+    meta.append(discussionButton, count);
+    node.append(schedule, lockNotice, meta, progress, bottom);
+  } else {
+    node.append(schedule, discussionButton, lockNotice, progress, bottom);
+  }
   updateCardLock(node);
-  showCardNote(node, group.note);
   return node;
 }
 
@@ -1247,11 +1288,11 @@ function updateCardLock(node) {
   const quickMatch = node.querySelector('[data-quick-match]');
   if (quickMatch) quickMatch.hidden = locked;
   notice.hidden = !lockAt;
-  notice.textContent = locked ? '已锁班 · 无法加入或退出' : lockAt
+  notice.textContent = locked ? (node.hasAttribute('data-open-for-replacements') ? '已锁班 · 开放补位报名' : '已锁班 · 无法加入或退出') : lockAt
     ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(lockAt) + ' 锁班（北京时间）' : '';
   node.querySelectorAll('[data-enrollment-action]').forEach(control => {
-    control.disabled = locked;
-    control.title = locked ? '满员满 24 小时已锁班，需要处理请联系组织者。' : '';
+    control.disabled = locked && !control.hasAttribute('data-replacement-join');
+    control.title = control.disabled ? '满员满 24 小时已锁班，需要处理请联系组织者。' : '';
   });
 }
 setInterval(() => {
@@ -1295,7 +1336,10 @@ function render() {
     return (!language || group.language === language) &&
       (!level || group.level === level) && matchesCapacity &&
       (!frequency || group.schedule.length === frequency) &&
-      group.schedule.some(slot => (!day || slot.day === day) && (!time || slot.start + '–' + slot.end === time));
+      group.schedule.some(slot => {
+        const display = displaySlot(slot);
+        return (!day || display.day === day) && (!time || display.range === time);
+      });
   });
   const statusSelect = byId('class-status-filter');
   for (const [value, label] of [['formed', '已成班'], ['locked', '已锁班']]) {
@@ -1303,6 +1347,8 @@ function render() {
     statusSelect.querySelector('option[value="' + value + '"]').textContent = label + ' · ' + count;
   }
   const visible = adminPage ? matchingFilters : matchingFilters.filter(group => matchesClassStatus(group, classStatus));
+  const invitedGroup = replacementCode && groups.find(group => group.id === reservedReplacementGroup);
+  if (invitedGroup && !visible.includes(invitedGroup)) visible.push(invitedGroup);
   byId('result-count').textContent = '共 ' + visible.length + ' 个班级';
   cardObserver?.disconnect();
   let compare = compareRecruitingClasses;
@@ -1332,10 +1378,117 @@ function updateBrowseOptions() {
   const timeSelect = byId('time-filter');
   const previousTime = timeSelect.value;
   const times = [...new Set(groups.filter(group => !language || group.language === language)
-    .flatMap(group => group.schedule.map(slot => slot.start + '–' + slot.end)))].sort();
+    .flatMap(group => group.schedule.map(slot => displaySlot(slot).range)))].sort();
   timeSelect.replaceChildren(new Option('全部时段', ''));
   options(timeSelect, times);
   timeSelect.value = times.includes(previousTime) ? previousTime : '';
+}
+
+const browsePreviewKey = 'pinke:public-card-preview:v1';
+
+const displayedSchedules = new WeakMap();
+const scheduleProjection = new Map();
+const scheduleDates = {
+  zh: new Intl.DateTimeFormat('zh-CN', {timeZone: 'UTC', month: 'numeric', day: 'numeric'}),
+  en: new Intl.DateTimeFormat('en', {timeZone: 'UTC', month: 'short', day: 'numeric'}),
+};
+let scheduleReference = Date.now();
+let scheduleZone = adminPage ? classTimezones.beijing : classTimezones.current();
+function resetScheduleProjection() {
+  scheduleReference = Date.now();
+  scheduleZone = adminPage ? classTimezones.beijing : classTimezones.current();
+  scheduleProjection.clear();
+}
+function displaySlot(slot) {
+  if (scheduleZone === classTimezones.beijing) return {...slot, range: slot.start + '–' + slot.end};
+  const key = slot.day + ':' + slot.start + ':' + slot.end;
+  if (!scheduleProjection.has(key)) {
+    scheduleProjection.set(key, classTimezones.occurrence(slot, scheduleZone, scheduleReference));
+  }
+  return scheduleProjection.get(key);
+}
+function classSchedule(schedule) {
+  const container = el('div');
+  container.dataset.classSchedule = '';
+  container.dataset.userContent = '';
+  displayedSchedules.set(container, schedule);
+  updateClassSchedule(container);
+  return container;
+}
+function updateClassSchedule(container) {
+  const english = document.documentElement.lang === 'en';
+  const lang = english ? 'en' : 'zh';
+  const weekday = day => english ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day - 1] : days[day - 1];
+  const local = scheduleZone !== classTimezones.beijing;
+  const zone = classTimezones.label(scheduleZone, lang);
+  const title = english
+    ? (local ? 'Upcoming sessions · ' + zone + ' time' : 'Beijing time (UTC+8)')
+    : (local ? '近期课表 · ' + zone + '时间' : '北京时间（UTC+8）');
+  const list = el('ul');
+  for (const slot of displayedSchedules.get(container)) {
+    const display = displaySlot(slot);
+    const row = el('li');
+    const day = weekday(display.day) + (local ? ' ' + scheduleDates[lang].format(display.date) : '');
+    const range = display.nextDay
+      ? display.time + '–' + weekday(display.endDay) + ' ' + display.endTime
+      : display.range;
+    row.append(el('span', day + ' ', 'schedule-day'), el('span', range, 'schedule-time'));
+    if (local) {
+      row.append(el('small', (english ? 'Beijing: ' : '北京时间：') + weekday(slot.day) + ' ' +
+        slot.start + '–' + slot.end, 'class-schedule-reference'));
+    }
+    list.append(row);
+  }
+  container.replaceChildren(el('p', title, 'class-schedule-heading'), list);
+}
+function refreshTimezoneDisplay() {
+  refreshTimezoneButton?.();
+  const footer = byId('filter-timezone');
+  const english = interfaceLanguage === 'en';
+  const zone = classTimezones.label(scheduleZone, interfaceLanguage);
+  footer.textContent = english ? zone + ' time' : zone + '时间';
+  for (const container of document.querySelectorAll('[data-class-schedule]')) updateClassSchedule(container);
+}
+function changeScheduleZone() {
+  resetScheduleProjection();
+  byId('day-filter').value = '';
+  byId('time-filter').value = '';
+  updateBrowseOptions();
+  if (loaded && !lookupPage) render();
+  refreshTimezoneDisplay();
+}
+
+function showBrowsePreview() {
+  if (adminPage || lookupPage) return;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(browsePreviewKey));
+    if (!saved || Date.now() - saved.time > 10 * 60 * 1000 ||
+        !Array.isArray(saved.cards) || !saved.cards.length) return;
+    const status = el('p', '正在更新班级…', 'browse-preview-status');
+    status.setAttribute('role', 'status');
+    const cards = saved.cards.slice(0, 6).map(group => {
+      const item = el('article', undefined, 'card browse-preview');
+      item.dataset.language = group.language;
+      const art = document.body.hasAttribute('data-holiday-theme')
+        ? smallClassIllustration(group, false)
+        : el('span', undefined, 'class-illustration');
+      const heading = el('div', undefined, 'card-heading');
+      heading.append(el('span', group.language, 'tag'), el('h3', group.name), el('p', group.level, 'class-level'), art);
+      const schedule = classSchedule(group.schedule);
+      item.append(heading, schedule);
+      return item;
+    });
+    byId('cards').replaceChildren(status, ...cards);
+  } catch {}
+}
+
+function rememberBrowsePreview() {
+  if (adminPage || lookupPage) return;
+  try {
+    const cards = groups.filter(group => group.kind === 'official').sort(compareRecruitingClasses)
+      .slice(0, 6).map(({language, name, level, schedule, number}) => ({language, name, level, schedule, number}));
+    sessionStorage.setItem(browsePreviewKey, JSON.stringify({time: Date.now(), cards}));
+  } catch {}
 }
 
 let browseRefresh = null;
@@ -1351,12 +1504,17 @@ async function refreshBrowse({ quiet = false } = {}) {
   byId('refresh').disabled = true;
   try {
     const result = await api('groups');
+    const previousGroups = groups;
+    resetScheduleProjection();
     groups = result.groups.sort(compareClasses);
     byId('language-filter').options[0].textContent = '全部语言 · ' + groups.length + ' 个班级';
     admin = result.admin;
     loaded = true;
     updateBrowseOptions();
     render();
+    lightUpdatedSeatTrails(previousGroups, groups);
+    setTimeout(rememberBrowsePreview, 0);
+    if (!quiet && replacementCode) byId('g-' + reservedReplacementGroup)?.scrollIntoView({block:'center'});
     if (!quiet && location.hash.startsWith('#g-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     return true;
   } catch {
@@ -1369,19 +1527,22 @@ async function refreshBrowse({ quiet = false } = {}) {
 }
 
 async function openJoin(group) {
-  await profileReady;
+  if (!await ensureStudentProfile(() => openJoin(group))) return;
   const approval = await showEnrollmentRules('join',group.id);
   if (!approval) return;
   await openJoinWithConsent(group,approval);
 }
 async function openJoinWithConsent(group,approval) {
-  if (!await ensureStudentProfile(restart => restart ? openJoin(group) : openJoinWithConsent(group,approval))) return;
   joinRulesToken = approval;
   joinId = group.id;
   joinForm.reset();
   fillEnrollmentProfile(joinForm);
   joinForm.querySelector('.notice').textContent = '';
   byId('join-summary').textContent = (group.name || group.language) + ' · ' + group.level + ' · 满员 ' + group.capacity + ' 人' + (group.entryLevel ? '（' + group.entryLevel + ' 学员可加入，按 ' + group.level + ' 等级上课）' : '');
+  renderClassFees(byId('join-class-fees'), group.capacity);
+  const summary = byId('join-summary');
+  joinForm.querySelector('[data-class-schedule]')?.remove();
+  summary.after(classSchedule(group.schedule));
   const dialog = byId('join-modal');
   dialog.showModal();
   storyEffect(dialog, 'join');
@@ -1405,7 +1566,7 @@ async function showMembers(group) {
       item.querySelector('.member-english-name').append(el('span', '英文名'), document.createTextNode(' '), el('span', member.english_name || '—', 'user-content'));
       if (canExport && member.wechat_id) item.append(el('div', 'WeChat ID: ' + member.wechat_id, 'user-content'));
       if (canExport) {
-        item.append(el('div', member.student_id ? member.needs_review || !member.family_name || !member.given_name ? '资料待本人核对' : '资料已完善' : '资料待补填', 'subtle'));
+        item.append(el('div', !member.student_id || !member.email || !member.whatsapp || member.whatsapp_pending ? '资料待补填' : member.needs_review || !member.family_name || !member.given_name ? '资料待本人核对' : '资料已完善', 'subtle'));
         for (const field of ['student_id', 'pinyin_name', 'email', 'whatsapp']) {
           if (member[field]) item.append(el('div', member[field], 'user-content'));
         }
@@ -1518,7 +1679,11 @@ function openDiscussion(group, managementCode = '') {
   discussionForm.reset();
   setReply();
   byId('discussion-code').value = managementCode;
-  byId('discussion-title').textContent = group.name + ' · 班级讨论';
+  const discussionTitle = byId('discussion-title');
+  discussionTitle.textContent = group.name + ' · 班级讨论';
+  const discussion = byId('discussion-modal');
+  discussion.querySelector('[data-class-schedule]')?.remove();
+  discussionTitle.closest('.dialog-head').after(classSchedule(group.schedule));
   byId('discussion-body').disabled = true;
   byId('discussion-send').disabled = true;
   byId('discussion-list').replaceChildren();
@@ -1609,13 +1774,18 @@ joinForm.addEventListener('submit', async event => {
     status.textContent = '';
     try {
       await api('join', {
-        id: joinId, rulesToken:joinRulesToken, nickname: form.elements.nickname.value, wechat: form.elements.wechat.value,
+        id: joinId, rulesToken:joinRulesToken,
+        ...(joinId === reservedReplacementGroup && replacementCode ? { replacementCode } : {}),
+        nickname: form.elements.nickname.value, wechat: form.elements.wechat.value,
         englishName: form.elements.englishName.value,
       });
       form.closest('dialog').close();
       if (await refresh()) {
         notice('已加入拼班。想换班时，可在“查班 / 取消报名”中操作；换设备前请保存报名管理码。', true);
-        storyEffect(byId('g-' + joinId), 'join');
+        const joinedCard = byId('g-' + joinId);
+        if (!document.body.hasAttribute('data-holiday-theme') || joinedCard?.dataset.filled !== 'true') {
+          storyEffect(joinedCard, 'join');
+        }
       }
     } catch (error) {
       await refresh();
@@ -1640,7 +1810,16 @@ function openSchedule(group, managementCode) {
   updateScheduleSlots(target, group.schedule.length);
   group.schedule.forEach((slot, i) => {
     const row = target.children[i], start = row.querySelector('.slot-start');
-    row.querySelector('.slot-day').value = String(slot.day);
+    const day = row.querySelector('.slot-day');
+    if (slot.day === 5) {
+      day.append(new Option(days[4], '5'));
+      day.addEventListener('change', () => {
+        if (day.value !== '5') day.querySelector('option[value="5"]')?.remove();
+        start.disabled = day.value === '5';
+      });
+    }
+    day.value = String(slot.day);
+    start.disabled = slot.day === 5;
     // Preserve legacy times for display; the server still validates saved selections.
     if (![...start.options].some(option => option.value === slot.start)) start.append(new Option(slot.start, slot.start));
     start.value = slot.start;
@@ -1675,8 +1854,8 @@ function openCapacity(group, managementCode) {
   byId('capacity-summary').textContent = group.name + ' · 已报名 ' + group.occupied + ' 人';
   const select = byId('edit-capacity');
   select.replaceChildren();
-  for (let capacity = 5; capacity <= 10; capacity++) {
-    const option = new Option(capacity + ' 人', String(capacity));
+  for (let capacity = 1; capacity <= 10; capacity++) {
+    const option = new Option(capacity === 1 ? '1 人班（一对一）' : capacity + ' 人', String(capacity));
     option.disabled = capacity < group.occupied;
     select.append(option);
   }
@@ -1703,36 +1882,6 @@ byId('capacity-form').addEventListener('submit', async event => {
   }
 });
 
-let noteTarget;
-function openNote(group, note, managementCode) {
-  noteTarget = { id: group.id, managementCode };
-  byId('note-label').textContent = group.name || group.language;
-  byId('note-text').value = note;
-  byId('note-status').textContent = '';
-  byId('note-modal').showModal();
-  byId('note-text').focus();
-}
-byId('note-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const dialog = byId('note-modal');
-  const submit = event.currentTarget.querySelector('button[type=submit]');
-  const target = noteTarget;
-  submit.disabled = true;
-  byId('note-status').textContent = '正在保存…';
-  try {
-    const { note } = await api('group-note', { ...target, note: byId('note-text').value });
-    document.querySelectorAll('[data-group-id="' + target.id + '"]').forEach(node => showCardNote(node, note));
-    if (noteTarget === target) {
-      dialog.close();
-      byId('created-status').textContent = note ? '备注已保存。' : '备注已移除。';
-    }
-  } catch (error) {
-    if (noteTarget === target) byId('note-status').textContent = error.message;
-  } finally {
-    submit.disabled = false;
-  }
-});
-
 let createdRequest = 0;
 async function loadCreatedGroups(managementCode = '') {
   const request = ++createdRequest;
@@ -1744,7 +1893,7 @@ async function loadCreatedGroups(managementCode = '') {
     const { groups } = await api('my-created-groups', { managementCode });
     if (request !== createdRequest) return;
     status.textContent = groups.length ? '班级信息由组织者统一修改。' : '班级信息由组织者统一修改。发起人退出后不再转让管理权限，其他成员仍可用报名管理码自行退出。';
-    cards.append(...groups.map(group => lookupCard(group, { canEditNote: true, managementCode })));
+    cards.append(...groups.map(group => lookupCard(group, { canEditClass: true, managementCode })));
   } catch (error) {
     if (request === createdRequest) status.textContent = error.message;
   }
@@ -1811,7 +1960,7 @@ function updateScheduleSlots(target, count){
   while(target.children.length>count) target.lastElementChild.remove();
   while(target.children.length<count){
     const i=target.children.length,row=el('div',undefined,'create-slot');
-    const dayLabel=el('label','第'+(i+1)+'次 · 星期'), day=el('select'); day.className='slot-day'; options(day,days,[1,2,3,4,5,6,7]);day.value=String([1,3,5,2,4][i]);dayLabel.append(day);
+    const dayLabel=el('label','第'+(i+1)+'次 · 星期'), day=el('select'); day.className='slot-day'; options(day,days.filter((_, index) => index !== 4),[1,2,3,4,6,7]);day.value=String([1,3,6,2,4][i]);dayLabel.append(day);
     const startLabel = el('label', '开始时间 · 北京时间');
     const start = el('select');
     start.className = 'slot-start';
@@ -1829,16 +1978,19 @@ function updateScheduleSlots(target, count){
 }
 byId('create-language').addEventListener('change',updateCreateLevels);
 byId('create-frequency').addEventListener('change',updateCreateSlots);
+const createCapacity = byId('create-capacity');
+const updateCreateFees = () => renderClassFees(byId('create-class-fees'), Number(createCapacity.value));
+createCapacity.addEventListener('change', updateCreateFees);
 async function openCreate() {
-  await profileReady;
+  if (!await ensureStudentProfile(() => openCreate())) return;
   const approval = await showEnrollmentRules('create');
   if (!approval) return;
   await openCreateWithConsent(approval);
 }
 async function openCreateWithConsent(approval) {
-  if (!await ensureStudentProfile(restart => restart ? openCreate() : openCreateWithConsent(approval))) return;
   createRulesToken = approval;
   createForm.reset();
+  updateCreateFees();
   fillEnrollmentProfile(createForm);
   byId('create-language').value = byId('language-filter').value || '雅思';
   updateCreateLevels();
@@ -1853,7 +2005,7 @@ async function openCreateWithConsent(approval) {
 byId('open-create').addEventListener('click', openCreate);
 createForm.addEventListener('submit',async event=>{
   event.preventDefault();const submit=createForm.querySelector('[type=submit]');submit.disabled=true;byId('create-status').textContent='正在发起…';byId('create-existing').replaceChildren();
-  const data={rulesToken:createRulesToken,language:createForm.elements.language.value,level:createForm.elements.level.value,capacity:Number(createForm.elements.capacity.value),nickname:createForm.elements.nickname.value,wechat:createForm.elements.wechat.value,englishName:createForm.elements.englishName.value,note:createForm.elements.note.value,schedule:[...byId('create-slots').children].map(row=>({day:Number(row.querySelector('.slot-day').value),start:row.querySelector('.slot-start').value}))};
+  const data={rulesToken:createRulesToken,language:createForm.elements.language.value,level:createForm.elements.level.value,capacity:Number(createForm.elements.capacity.value),nickname:createForm.elements.nickname.value,wechat:createForm.elements.wechat.value,englishName:createForm.elements.englishName.value,schedule:[...byId('create-slots').children].map(row=>({day:Number(row.querySelector('.slot-day').value),start:row.querySelector('.slot-start').value}))};
   try{const result=await api('create',data);byId('create-modal').close();byId('language-filter').value=data.language;byId('level-filter').value='';byId('day-filter').value='';byId('time-filter').value='';byId('class-status-filter').value='';byId('capacity-filter').value='';byId('frequency-filter').value='';if(await refresh()){notice('「'+result.name+'」已发起，你已占 1 个名额，满员 '+result.capacity+' 人。',true);location.hash='g-'+result.id;const createdCard=byId('g-'+result.id);createdCard?.scrollIntoView({block:'center'});storyEffect(createdCard,'create');}}
   catch(error){byId('create-status').textContent=error.message;if(error.groupId){byId('create-existing').append(button('查看已有班级',async()=>{byId('create-modal').close();byId('language-filter').value='';byId('level-filter').value='';byId('day-filter').value='';byId('time-filter').value='';byId('class-status-filter').value='';byId('capacity-filter').value='';byId('frequency-filter').value='';await refresh();location.hash='g-'+error.groupId;byId('g-'+error.groupId)?.scrollIntoView({block:'center'});}));}}
   finally{submit.disabled=false;}
@@ -1863,12 +2015,17 @@ updateCreateLevels();updateCreateSlots();
 options(byId('language-filter'), languages);
 options(byId('day-filter'), days, [1,2,3,4,5,6,7]);
 for (const id of ['language-filter', 'level-filter', 'day-filter', 'time-filter', 'class-status-filter', 'capacity-filter', 'frequency-filter']) {
-  byId(id).addEventListener('change', () => id === 'language-filter' ? refresh() : render());
+  byId(id).addEventListener('change', () => {
+    if (id === 'language-filter') updateBrowseOptions();
+    render();
+  });
 }
 byId('refresh').addEventListener('click', () => { notice(''); refresh(); });
 document.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 if (lookupPage) {
-  byId('lookup-form').closest('section').hidden = false;
+  const lookup = byId('lookup-form');
+  lookup.closest('section').hidden = false;
+  lookup.before(byId('class-timezone-toolbar'));
   byId('nav').href = '/';
   byId('nav').textContent = '返回选课首页';
   byId('title').hidden = false;
@@ -1889,26 +2046,32 @@ if (adminPage) {
   byId('intro').hidden = false;
   byId('intro').textContent = '查看各班人数和同学名单，管理报名资料。';
   byId('lookup-form').closest('section').hidden = true;
+  byId('class-timezone-toolbar').hidden = true;
   document.title = '报名名单 · 语言小班';
   byId('filter-panel').hidden = true;
   byId('open-create').hidden = true;
 }
-if (!adminPage && !lookupPage) {
-  byId('open-quick-match').parentElement.hidden = false;
-  lightStorySky();
-  startScarfWind();
-  if (navigator.maxTouchPoints > 0) followTouchWithPrince();
-}
-profileReady = loadStudentProfile();
+if (!adminPage && !lookupPage) byId('open-quick-match').parentElement.hidden = false;
+showBrowsePreview();
+profileReady = lookupPage ? loadStudentProfile() : refresh();
 profileReady.finally(() => {
   if (lookupPage) byId('lookup-form').requestSubmit();
-  else refresh();
+  else if (!adminPage) {
+    const startDecorations = () => {
+      startHolidayArtwork();
+      lightStorySky();
+      startScarfWind();
+      if (navigator.maxTouchPoints > 0) followTouchWithPrince();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(startDecorations));
+  }
 });
 const englishLabels = {
+'此浏览器暂未保留资料身份。请在同一个浏览器重新打开网站，使用管理码或恢复码找回。':'This browser did not retain your profile session. Reopen the site in the same browser and use your private access code or recovery code.',
 /* ENROLLMENT_RULES_TRANSLATIONS */
 '协助学员找回资料':'Help a student recover their profile',
 '学员编号':'Student ID',
-'请先核对学员身份，再将恢复码私发给本人。恢复码 30 分钟内有效，仅可使用一次。':'Verify the student’s identity before sending the code privately. The code expires after 30 minutes and can only be used once.',
+'请先核对学员身份，再将恢复码私发给本人。恢复码 24 小时内有效，仅可使用一次。':'Verify the student’s identity before sending the code privately. The code expires after 24 hours and can only be used once.',
 '生成一次性恢复码':'Generate one-time recovery code',
 '已生成，请私下发给本人。':'Code generated. Send it privately to the student.',
 '请填写有效的学员编号。':'Enter a valid student ID.',
@@ -1934,6 +2097,9 @@ const englishLabels = {
 '未找到报名班级，请核对报名时使用的信息。':'No classes found. Check the details you registered with.',
 '暂时无法查询，请点击刷新重试。':'Unable to search right now. Refresh to try again.',
 '找到多个班级，请选择自己报名的班级。':'More than one class matched. Select the class you enrolled in.',
+'已锁班 · 开放补位报名':'Locked · Replacement seats available',
+'报名补位':'Join a replacement seat',
+'请先填写并保存学员资料，再报名补位。':'Save your student information before joining a replacement seat.',
 '原班已锁班，无法自行转班。':'Your original class is locked. You cannot transfer it yourself.',
 '暂时没有找到合适的协调方案，你可以继续留在原班等待其他学员加入。':'No suitable matches yet. You can stay in your class and wait for others to join.',
 '以上为理论协调方案，是否调整由学员自行决定。正式报名以班级最新状态为准。':'These are hypothetical options. Students decide whether to move. Enrollment depends on current availability.',
@@ -1969,7 +2135,7 @@ const englishLabels = {
 "这题答错了，已换题。":"Incorrect. Try this new question.",
 "请确认答案后继续。":"Answer the questions before continuing.",
 "须知确认已过期，请关闭后重新打开。":"The review expired. Close it and open it again.",
-"请完整阅读报名须知至少 10 秒。":"Keep the enrollment terms open for at least 10 seconds.",
+"请完整阅读报名须知至少 3 秒。":"Keep the enrollment terms open for at least 3 seconds.",
 "答对 3 道题后继续。":"Answer three questions correctly to continue.",
 "答对啦！":"You got it!",
 "漂亮！":"Nicely done!",
@@ -2015,7 +2181,8 @@ const englishLabels = {
 "邮箱":"Email",
 "WhatsApp（含国家区号）":"WhatsApp (with country code)",
 "例如 +8613800000000":"e.g. +8613800000000",
-"暂未开通 WhatsApp":"I have not set up WhatsApp yet",
+"区号与号码分开填写，号码仅填数字。还没注册 WhatsApp 的话，先填写你自己的手机号，之后用同一个号码注册。":"Enter the country code and number separately. If you don’t have WhatsApp yet, enter your mobile number now and use the same number to sign up later.",
+"请分别填写国家区号和手机号。还没注册 WhatsApp 的话，先填写你自己的手机号，之后用同一个号码注册。":"Enter your country code and mobile number separately. If you don’t have WhatsApp yet, use your mobile number to sign up later.",
 "是否曾在这所学校上过课":"Have you studied at this school before?",
 "请选择":"Please select",
 "否，首次报名":"No, I am a new student",
@@ -2063,6 +2230,7 @@ const englishLabels = {
 '请完整填写报名时的微信昵称、微信号和英文名。':'Enter your registered WeChat nickname, WeChat ID and English name.',
 '没有找到可取消的报名。请使用报名时的浏览器，或在查班页填写正确的报名管理码；也可能已取消。':'No cancellable enrollment found. Use your original browser or enter your registration access code. The enrollment may already be canceled.',
 '已报名的同学才能发言。请使用报名时的浏览器或填写报名管理码。':'You must be enrolled in a class to comment. Use your registration browser or access code.',
+'讨论区仅用于交流课程安排和学习需求，请勿发布价格或付款信息。':'Use the discussion for class schedules and learning needs. Please omit prices and payment details.',
 '请填写 1–500 字的评论。':'Enter a comment of 1–500 characters.',
 '这个班已锁班，无法加入。':'This class is locked. Enrollment is closed.',
 '这个班已拼满，请选择其他班次。':'This class is full. Please choose another.',
@@ -2073,7 +2241,8 @@ const englishLabels = {
 '上课时间已更新，原报名名单保留。请告知已报名同学新的上课时间。':'Schedule updated. Existing enrollments remain. Please notify classmates of the new schedule.',
 
 '北京时间':'Beijing time (UTC+8)',
-'所有上课时间均为北京时间':'All class times are Beijing time (UTC+8)',
+'班级按北京时间排课':'Schedules are set in Beijing time (UTC+8)',
+'快速拼班方案按北京时间比较':'Quick match compares schedules in Beijing time (UTC+8)',
 '雅思':'IELTS','英语口语':'Conversational English','法语':'French','德语':'German','西班牙语':'Spanish','阿拉伯语':'Arabic','日语':'Japanese','零基础':'Beginner',
 '周一':'Mon','周二':'Tue','周三':'Wed','周四':'Thu','周五':'Fri','周六':'Sat','周日':'Sun',
 '查班 / 取消报名':'My classes / Cancel',
@@ -2110,23 +2279,25 @@ const englishLabels = {
 '语种':'Course language','菜单':'Menu','刷新班级':'Refresh classes','课程':'Course','科目':'Subject','全部课程':'All courses','全部语言':'All languages','按语种筛选':'Filter by language',
 '成班状态':'Class status','全部班级':'All classes','已成班':'Full','已锁班':'Locked','未成班':'Open',
 '差1人成班':'1 seat left','差2人成班':'2 seats left','差3人成班':'3 seats left',
+'班级人数':'Class size','1 人班（一对一）':'1 student (one-to-one)',
+'整班学费按 10 人班总价收取，由最终确认的学员均摊。':'The full 10-student class fee is split equally among the students who are ultimately confirmed.',
+'1 人班为一对一，可指定老师。请联系班级协调员安排。':'One-student classes are one-to-one. You can choose a teacher through your class coordinator.',
+'请选择 1 至 10 人的满员人数。':'Choose a capacity of 1 to 10 students.',
+'请选择 1 至 10 人的班级人数。':'Choose a class size of 1 to 10 students.',
 '班型':'Class size','全部班型':'All sizes','6–9人班':'6–9 students',
 '级别':'Level','授课等级':'Teaching level','全部级别':'All levels',
 '上课频次':'Classes per week','全部频次':'Any frequency','每周次数':'Classes per week',
 '上课日':'Day','任意星期':'Any day','上课时间':'Class time','全部时段':'Any time',
 '关闭':'Close','查看同学':'View classmates','加入拼班':'Join class','加入并占位':'Join and reserve a seat',
 '名额已满':'Full','人已加入':'enrolled',
-'发起人备注':'Organizer’s note','发起人备注（选填）':'Organizer’s note (optional)',
-'发起人':'Initiator','编辑备注':'Edit note','编辑发起人备注':'Edit organizer’s note',
-'保存备注':'Save note','班级备注':'Class note','满员人数':'Class capacity','修改满员人数':'Change capacity','保存人数':'Save capacity',
+'发起人':'Initiator',
+'满员人数':'Class capacity','修改满员人数':'Change capacity','保存人数':'Save capacity',
 '修改上课时间':'Change schedule','保存上课时间':'Save schedule',
 '每周固定时段 · 北京时间':'Weekly schedule · Beijing time (UTC+8)',
 '开始时间 · 北京时间':'Start time · Beijing time (UTC+8)',
 '口语按所选等级上课，请选择你希望参加的实际授课等级。':'Select the actual teaching level you want for conversational English.',
 '提交后班级会公开显示，发起人占 1 个名额。相同课程、等级、人数和时段的班级满员后，可再发起相同班级。':'The new class is public and the initiator takes one seat. You can create an identical class once the existing class is full.',
 '北京时间15:00起，每次连续2小时，最晚24:00结束；开始时间可选整点或半点。时段不可重叠；与已加入班级冲突时无法发起。':'Two-hour classes start at or after 15:00 and end by 24:00, Beijing time (UTC+8). Start on the hour or half hour. Times must not overlap your enrolled classes.',
-'最多 300 字，公开显示在班级卡片上。请勿填写联系方式。':'Up to 300 characters, publicly visible on the class card. Do not include contact details.',
-'最多 300 字，公开显示在班级卡片上。请勿填写联系方式。留空保存即可移除备注。':'Up to 300 characters, publicly visible. Do not include contact details. Save an empty note to remove it.',
 '例如：希望一起练口语，每周课后可以找时间复习。':'For example: looking for classmates to practise speaking and review together.',
 '微信昵称':'WeChat nickname','微信号':'WeChat ID','英文名':'English name',
 "用于班级名单，方便同学互相认识。":"Used in class lists so classmates can recognize one another.",
@@ -2140,8 +2311,11 @@ const englishLabels = {
 '请填写报名时的三项信息，验证通过后仅取消这个班的报名。':'Enter all three details exactly as registered. Verification cancels only this class enrollment.',
 '报名时的微信昵称':'Registered WeChat nickname','报名时的微信号':'Registered WeChat ID','报名时的英文名':'Registered English name',
 '导出名单（CSV）':'Export roster (CSV)',
-'班级讨论':'Class discussion','班级讨论 · 评论与回复':'Class discussion · Comments and replies',
-'讨论内容公开可见，请勿填写微信号、手机号等私密信息。时间均为北京时间。':'Comments are public. Do not post WeChat IDs, phone numbers or private information. All times are Beijing time (UTC+8).',
+'逗逗小幽灵':'Play with the little ghost','点亮南瓜灯':'Light the pumpkin lantern','轻摇铃铛':'Ring the little bell','点亮筛选星星':'Light the filter star',
+'点亮玻璃罩玫瑰':'Light the rose under glass','唤醒城堡月光':'Light the castle moon','点亮礼物灯':'Light the gift lights','点亮橘色星球':'Light the orange planet',
+'点亮星月':'Light the crescent','点亮星灯':'Light the magic lantern','唤醒魔法书':'Wake the magic book','点亮星图':'Light the star map',
+'正在更新班级…':'Refreshing classes…','触碰插画':'Explore the illustration','点亮首页星空':'Light up the night sky','点亮小王子':'Light up the Little Prince','逗逗小狐狸':'Play with the little fox','点亮射手座':'Light up Sagittarius','点亮圣诞树':'Light the Christmas tree','点亮圣诞雪橇':'Light the Christmas sleigh','语言小班星标':'Language Class Pool star','班级讨论':'Class discussion','班级讨论 · 评论与回复':'Class discussion · Comments and replies',
+'讨论内容公开可见，请勿发布价格、付款信息或个人联系方式。时间均为北京时间。':'Comments are public. Do not post prices, payment details or personal contact information. All times are Beijing time (UTC+8).',
 '换设备？使用报名管理码验证':'On another device? Verify with your registration access code',
 '验证报名身份':'Verify enrollment','刷新讨论':'Refresh discussion','查看更早的评论':'Load earlier comments',
 '评论或回复':'Comment or reply','聊聊上课安排、学习需求……（最多500字）':'Discuss schedules and learning needs (up to 500 characters)',
@@ -2163,9 +2337,8 @@ const englishLabels = {
 '已找到报名记录，目前没有已分配的班级。':'Enrollment record found, but no class is assigned.',
 '已取消报名，名额已释放。':'Enrollment canceled. Your seat has been released.',
 '已加入拼班。想换班时，可在“查班 / 取消报名”中操作；换设备前请保存报名管理码。':'You have joined the class. Use My classes / Cancel to change classes. Save your registration access code before switching devices.',
-'备注已保存。':'Note saved.','备注已移除。':'Note removed.',
 '仅未满员时可修改。所有时间均为北京时间，每次 2 小时。请与已报名同学确认后调整，系统会检查是否与同学已报名的其他班级撞课。':'Schedules can change only before a class is full. Sessions last two hours in Beijing time (UTC+8). Confirm with classmates first. The system checks their other class times.',
-'可选 5–10 人，须至少容纳当前报名人数。达到满员人数后开始 24 小时锁班计时。增加人数至未满员时，重新满员后重新计时。':'Choose 5–10 seats, at least the current enrollment. The 24-hour lock timer begins when full. Increasing capacity resets the timer until the class fills again.'
+'可选 1–10 人，须至少容纳当前报名人数。达到满员人数后开始 24 小时锁班计时。增加人数至未满员时，重新满员后重新计时。':'Choose 1–10 seats, at least the current enrollment. The 24-hour lock timer begins when full. Increasing capacity resets the timer until the class fills again.'
 };
 let interfaceLanguage = 'zh';
 try { interfaceLanguage = localStorage.getItem('pinke-ui-language') === 'en' ? 'en' : 'zh'; } catch {}
@@ -2231,6 +2404,10 @@ function englishText(value) {
 function localizeInterface() {
   uiObserver.disconnect();
   document.documentElement.lang = interfaceLanguage === 'en' ? 'en' : 'zh-CN';
+  const treeLink = document.querySelector('.christmas-tree-link');
+  treeLink.href = interfaceLanguage === 'en' ? '/christmas-tree?lang=en' : '/christmas-tree';
+  treeLink.title = interfaceLanguage === 'en' ? 'Starlight Christmas Tree' : '星光圣诞树';
+  treeLink.setAttribute('aria-label', treeLink.title);
   if (typeof languageSwitcher !== 'undefined') {
     languageSwitcher.setAttribute('aria-label', interfaceLanguage === 'en' ? 'Language' : '语言');
     for (const button of languageSwitcher.querySelectorAll('button')) {
@@ -2240,7 +2417,7 @@ function localizeInterface() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.parentElement.closest('script,style,textarea,[data-user-content],.user-content,.class-note span,.discussion-body,.discussion-context,#discussion-reply-name')) continue;
+    if (node.parentElement.closest('script,style,textarea,[data-user-content],.user-content,.discussion-body,.discussion-context,#discussion-reply-name')) continue;
     const previous = originalUiText.get(node);
     const original = previous && node.data === previous.display ? previous.original : node.data;
     const display = interfaceLanguage === 'en' ? englishText(original) : original;
@@ -2288,6 +2465,7 @@ languageSwitcher.addEventListener('click', event => {
   url.searchParams.set('lang', interfaceLanguage);
   history.replaceState(null, '', url);
   localizeInterface();
+  refreshTimezoneDisplay();
 });
 const timelineDialog = byId('class-timeline-modal');
 /* CLASS_TIMELINE_MOTION */
@@ -2327,6 +2505,11 @@ if (!adminPage && !lookupPage) {
   });
 }
 localizeInterface();
+const timezoneTrigger = byId('class-timezone-trigger');
+const refreshTimezoneButton = adminPage ? null
+  : classTimezones.mount(timezoneTrigger, () => interfaceLanguage, changeScheduleZone);
+timezoneTrigger.hidden = adminPage;
+refreshTimezoneDisplay();
 if (!adminPage && !lookupPage) showTimelineOnFirstVisit();
 
 </script>

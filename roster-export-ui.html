@@ -5,13 +5,18 @@
   <div id="roster-export-list" style="max-height:16rem;overflow:auto"></div>
   <fieldset><legend>导出版本</legend><label><input type="checkbox" name="roster-variant" value="en" checked> 学校英文版</label><label><input type="checkbox" name="roster-variant" value="ar"> 学校阿语版</label><label><input type="checkbox" name="roster-variant" value="student"> 学员版</label></fieldset>
   <label>文件方式<select id="roster-export-mode"><option value="merged">合并班级 · 每版一个 Excel</option><option value="split">按班拆分 · 每班每版一个 Excel</option></select></label>
+  <label>送班日期（北京时间）<input type="date" id="roster-export-submission"></label>
+  <label id="roster-export-include-label"><input type="checkbox" id="roster-export-include" checked> 合并学校版时，将送班汇总放在第一页</label>
   <label>拟开课日期（北京时间）<input type="date" id="roster-export-date"></label>
   <label><input type="checkbox" id="roster-export-holidays" checked> 跳过已核实的埃及公休日</label>
   <p id="roster-holiday-years" class="subtle"></p>
   <label>额外停课日（开罗日期）<input id="roster-export-skip" placeholder="YYYY-MM-DD，多个用逗号分隔"></label>
   <label>确认照常上课的公休日（开罗日期）<input id="roster-export-keep" placeholder="YYYY-MM-DD，多个用逗号分隔"></label>
-  <div class="form-foot"><button id="roster-export-download" class="primary" type="button">下载 Excel</button><button id="roster-export-incomplete" type="button">复制待补资料昵称</button><button id="roster-export-review" type="button">复制待核对昵称</button></div>
+  <div class="form-foot"><button id="roster-export-summary" type="button">仅下载送班汇总</button><button id="roster-export-download" class="primary" type="button">下载 Excel</button><button id="roster-export-incomplete" type="button">复制待补资料昵称</button><button id="roster-export-wechat-ids" type="button">复制待补资料微信号</button><button id="roster-export-review" type="button">复制待核对昵称</button></div>
   <p id="roster-export-status" aria-live="polite"></p>
-  <textarea id="roster-export-copy" aria-label="微信昵称名单" readonly hidden></textarea>
+  <div id="roster-export-copy-result" hidden>
+    <label><span id="roster-export-copy-label">微信昵称名单</span><textarea id="roster-export-copy" rows="5" readonly></textarea></label>
+    <button id="roster-export-copy-again" type="button">复制这份名单</button>
+  </div>
 </dialog>
 

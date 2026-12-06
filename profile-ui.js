@@ -26,14 +26,7 @@ async function loadStudentProfile() {
 }
 
 function profileComplete() {
-  return studentProfile && !studentProfile.needs_review && studentProfile.family_name && studentProfile.given_name;
-}
-
-function updateProfileFormOptions() {
-  for (const name of ['whatsappCountryCode','whatsappNationalNumber']) {
-    profileForm.elements[name].disabled = profileForm.elements.whatsappPending.checked;
-    profileForm.elements[name].required = !profileForm.elements.whatsappPending.checked;
-  }
+  return studentProfile && !studentProfile.needs_review && studentProfile.family_name && studentProfile.given_name && studentProfile.whatsapp && !studentProfile.whatsapp_pending;
 }
 
 function populateProfileForm() {
@@ -42,7 +35,6 @@ function populateProfileForm() {
   const mapping = { nickname:'nickname', wechat:'wechat_id', englishName:'english_name',
     familyName:'family_name',givenName:'given_name',email:'email' };
   for (const [field, key] of Object.entries(mapping)) profileForm.elements[field].value = value[key] || '';
-  profileForm.elements.whatsappPending.checked = Boolean(value.whatsapp_pending);
   byId('profile-import-notice').hidden = !value.needs_review;
   byId('profile-original-name').replaceChildren();
   if (value.pinyin_name && (!value.family_name || !value.given_name)) {
@@ -60,8 +52,6 @@ function populateProfileForm() {
   byId('profile-status').textContent = '';
   byId('open-profile-recovery').hidden = true;
   byId('profile-copy-status').textContent = '';
-  byId('profile-continue').hidden = !profileComplete() || !pendingProfileAction;
-  updateProfileFormOptions();
 }
 
 async function displayProfileCode() {
@@ -122,19 +112,27 @@ byId('open-profile-recovery').addEventListener('click', () => {
   byId('profile-recovery').open = true;
   byId('profile-recovery-code').focus();
 });
-profileForm.elements.whatsappPending.addEventListener('change', updateProfileFormOptions);
 profileForm.elements.whatsappNationalNumber.addEventListener('input', event => {
   event.target.value = event.target.value.replace(/[^0-9]/g,'');
 });
 byId('profile-modal').addEventListener('close', () => {
   if (!byId('profile-modal').open) pendingProfileAction = null;
 });
-byId('profile-continue').addEventListener('click', () => {
+async function continueAfterProfile() {
+  if (!profileComplete() || !pendingProfileAction || !byId('profile-modal').open) return false;
+  const studentId = studentProfile.student_id;
+  if (!await loadStudentProfile() || studentProfile?.student_id !== studentId) {
+    byId('profile-status').textContent = '此浏览器暂未保留资料身份。请在同一个浏览器重新打开网站，使用管理码或恢复码找回。';
+    byId('profile-recovery').open = true;
+    return false;
+  }
   const action = pendingProfileAction;
+  if (!action || !byId('profile-modal').open) return false;
   pendingProfileAction = null;
   byId('profile-modal').close();
-  if (action) action(profileIdentityChanged);
-});
+  await action(profileIdentityChanged);
+  return true;
+}
 document.querySelectorAll('.edit-enrollment-profile').forEach(control => {
   control.addEventListener('click', () => {
     const dialog = control.closest('dialog');
@@ -157,7 +155,6 @@ profileForm.addEventListener('submit', async event => {
     nickname:fields.nickname.value, wechat:fields.wechat.value, englishName:fields.englishName.value,
     familyName:fields.familyName.value,givenName:fields.givenName.value,email:fields.email.value,
     whatsappCountryCode:fields.whatsappCountryCode.value,whatsappNationalNumber:fields.whatsappNationalNumber.value,
-    whatsappPending:fields.whatsappPending.checked,
     consent:fields.consent.checked, revision:studentProfile?.revision ?? 0,
   };
   try {
@@ -167,13 +164,16 @@ profileForm.addEventListener('submit', async event => {
     byId('profile-student-id').textContent = studentProfile.student_id;
     byId('profile-status').textContent = result.recoveredImport
       ? '已验证并关联原导入资料，资料已保存，可以继续报名或建班。请保存私密管理码。'
-      : '资料已保存，已有报名已关联，之后报名可直接复用。请保存私密管理码。';
+      : '资料已保存，之后报名可直接复用。请保存私密管理码。';
     byId('profile-access').open = true;
-    byId('profile-continue').hidden = !pendingProfileAction;
-    await displayProfileCode();
+    if (!await continueAfterProfile()) await displayProfileCode();
   } catch (error) {
     byId('profile-status').textContent = error.message;
-    if (error.code === 'profile_exists') byId('open-profile-recovery').hidden = false;
+    if (error.code === 'profile_exists') {
+      byId('open-profile-recovery').hidden = false;
+      byId('profile-recovery').open = true;
+      byId('open-profile-recovery').focus();
+    }
   } finally {
     submit.disabled = false;
   }
@@ -206,6 +206,7 @@ byId('profile-recovery-form').addEventListener('submit', async event => {
     byId('profile-recovery-code').value = '';
     renderProfileEntry();
     byId('profile-recovery-status').textContent = '已找回原身份的资料和报名。';
+    if (await continueAfterProfile()) return;
     await displayProfileCode();
     if (lookupPage) {
       byId('management-code').value = '';
@@ -218,6 +219,19 @@ byId('profile-recovery-form').addEventListener('submit', async event => {
   }
 });
 
+const copyRecoveryCode = byId('copy-admin-profile-recovery-code');
+copyRecoveryCode.addEventListener('click', async () => {
+  const code = byId('admin-profile-recovery-code').textContent;
+  const status = byId('admin-profile-recovery-status');
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    status.textContent = '已复制，请私下发给本人。';
+  } catch {
+    status.textContent = '复制失败，请长按恢复码手动复制。';
+  }
+});
+
 byId('admin-profile-recovery-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -225,11 +239,13 @@ byId('admin-profile-recovery-form').addEventListener('submit', async event => {
   const status = byId('admin-profile-recovery-status');
   const code = byId('admin-profile-recovery-code');
   code.textContent = '';
+  copyRecoveryCode.hidden = true;
   status.textContent = '正在加载…';
   submit.disabled = true;
   try {
     const result = await api('admin/profile-recovery-code', { studentId:form.elements.studentId.value });
     code.textContent = result.code;
+    copyRecoveryCode.hidden = false;
     status.textContent = '已生成，请私下发给本人。';
   } catch (error) {
     status.textContent = error.message;

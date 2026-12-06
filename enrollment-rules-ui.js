@@ -74,6 +74,18 @@ async function showEnrollmentRules(purpose, id = null) {
   if (activeRulesReview) return null;
   const state = { token:null,elapsed:0,last:0,timer:0,correctCount:0,reachedEnd:false,observer:null,resolve:null };
   activeRulesReview = state;
+  let response;
+  try {
+    response = await api('rules-start',{ purpose,id });
+  } catch (error) {
+    activeRulesReview = null;
+    notice(error.message);
+    return null;
+  }
+  if (response.reviewRequired === false) {
+    activeRulesReview = null;
+    return response.token;
+  }
   byId('rules-agree').checked = false;
   byId('rules-agree').disabled = true;
   byId('rules-confirm').disabled = true;
@@ -91,35 +103,29 @@ async function showEnrollmentRules(purpose, id = null) {
     }
   },{ root:modal });
   state.observer.observe(byId('rules-end'));
-  try {
-    const response = await api('rules-start',{ purpose,id });
-    if (activeRulesReview !== state) return answer;
-    state.token = response.token;
-    state.question = response.question;
-    state.options = response.options;
-    state.last = performance.now();
-    const tick = () => {
-      if (activeRulesReview !== state || !modal.open) return;
-      const now = performance.now();
-      if (!document.hidden) state.elapsed += now - state.last;
-      state.last = now;
-      const remaining = Math.max(0,Math.ceil((response.readDelay-state.elapsed)/1000));
-      const message = remaining ? '请阅读报名须知（' + remaining + ' 秒）'
-        : state.reachedEnd ? '答对 3 道题后继续。' : '请读到须知末尾。';
-      if (state.timerMessage !== message) {
-        byId('rules-timer').textContent = message;
-        state.timerMessage = message;
-      }
-      if (remaining === 0 && state.reachedEnd) {
-        clearInterval(state.timer);
-        renderEnrollmentQuestion(state);
-      }
-    };
-    state.timer = setInterval(tick,100);
-    tick();
-  } catch (error) {
-    if (activeRulesReview === state) byId('rules-status').textContent = error.message;
-  }
+  state.token = response.token;
+  state.question = response.question;
+  state.options = response.options;
+  state.last = performance.now();
+  const tick = () => {
+    if (activeRulesReview !== state || !modal.open) return;
+    const now = performance.now();
+    if (!document.hidden) state.elapsed += now - state.last;
+    state.last = now;
+    const remaining = Math.max(0,Math.ceil((response.readDelay-state.elapsed)/1000));
+    const message = remaining ? '请阅读报名须知（' + remaining + ' 秒）'
+      : state.reachedEnd ? '答对 3 道题后继续。' : '请读到须知末尾。';
+    if (state.timerMessage !== message) {
+      byId('rules-timer').textContent = message;
+      state.timerMessage = message;
+    }
+    if (remaining === 0 && state.reachedEnd) {
+      clearInterval(state.timer);
+      renderEnrollmentQuestion(state);
+    }
+  };
+  state.timer = setInterval(tick,100);
+  tick();
   return answer;
 }
 

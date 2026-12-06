@@ -132,7 +132,7 @@ function goToMatchGroup(id, discussion = false) {
 function showMatchPlans(source, limit = 3) {
   const plans = buildMatchPlans(source, groups);
   const title = el('h3', matchGroupTitle(source));
-  const reference = el('p', matchScheduleText(source.schedule), 'subtle');
+  const reference = classSchedule(source.schedule);
   matchResults.replaceChildren(title, reference);
   if (!plans.length) {
     const locked = source.lockAt != null && Date.now() >= source.lockAt;
@@ -144,8 +144,9 @@ function showMatchPlans(source, limit = 3) {
     const node = el('article', undefined, 'match-plan');
     const facts = el('ul');
     const occupancy = target.occupied + '/' + target.capacity;
-    facts.append(el('li', '当前人数：' + occupancy),
-      el('li', '上课时间：' + matchScheduleText(target.schedule)),
+    const classTimes = el('li');
+    classTimes.append(classSchedule(target.schedule));
+    facts.append(el('li', '当前人数：' + occupancy), classTimes,
       el('li', '与原班时间差异：' + matchScheduleDifference(source, target, schedule)));
     if (personal != null) {
       facts.append(el('li', '个人转入后：预计 ' + personal + '/' + target.capacity +

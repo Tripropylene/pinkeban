@@ -15,6 +15,8 @@ const rosterLocale = {
 };
 
 const rosterDay = 86400000;
+const rosterEnglishTime = new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit',hour12:true});
+const rosterCompactTime = value => value.replace(/:00(?=\s*[AP]M)/g,'').replace(/[\u00A0\u202F]/g,' ');
 const rosterBeijing = 'Asia/Shanghai';
 const rosterCairo = 'Africa/Cairo';
 const rosterDateFormatters = new Map([rosterBeijing,rosterCairo].map(zone =>
@@ -53,6 +55,11 @@ function rosterSchedule(group, options, holidays) {
 
 function rosterLocalTime(date, zone, copy, full) {
   const options = full ? {weekday:'short',year:'numeric',month:'short',day:'numeric'} : {weekday:'short'};
+  if (copy === rosterLocale.en) {
+    const day = new Intl.DateTimeFormat(copy.locale,{...options,timeZone:zone}).format(date);
+    const time = new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',hour12:true});
+    return day + ', ' + rosterCompactTime(time.format(date));
+  }
   return new Intl.DateTimeFormat(copy.locale,{...options,timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'}).format(date);
 }
 
@@ -60,7 +67,9 @@ function rosterTimeRange(begins, ends, copy, full) {
   const offset = rosterCairoOffset(begins);
   const both = zone => {
     const end = full && rosterDate(begins,zone) === rosterDate(ends,zone)
-      ? new Intl.DateTimeFormat(copy.locale,{timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'}).format(ends)
+      ? (copy === rosterLocale.en
+        ? rosterCompactTime(new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',hour12:true}).format(ends))
+        : new Intl.DateTimeFormat(copy.locale,{timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'}).format(ends))
       : rosterLocalTime(ends,zone,copy,full);
     return rosterLocalTime(begins,zone,copy,full) + ' – ' + end;
   };
@@ -71,7 +80,7 @@ function rosterTimeRange(begins, ends, copy, full) {
 }
 
 function rosterProfileStatus(member) {
-  return !member.student_id ? 2 : member.needs_review || !member.family_name || !member.given_name ? 1 : 0;
+  return !member.student_id || !member.email || !member.whatsapp || member.whatsapp_pending ? 2 : member.needs_review || !member.family_name || !member.given_name ? 1 : 0;
 }
 
 function rosterSheet(group, variant, startDate, schedule) {
@@ -88,16 +97,23 @@ function rosterSheet(group, variant, startDate, schedule) {
     else lines[lines.length-1] += ' / ' + slot;
     return lines;
   },[]).join('\n');
+  const englishSlot = time => rosterCompactTime(rosterEnglishTime.format(new Date('2000-01-01T'+time+':00Z')));
   const week = wrapSlots(group.schedule.map(slot =>
-    beijingWeek.format(new Date(Date.UTC(2026,10,22 + slot.day))) + ' ' + localDigits(slot.start+'–'+slot.end)));
+    beijingWeek.format(new Date(Date.UTC(2026,10,22 + slot.day))) + ' ' + (variant === 'en' ? englishSlot(slot.start)+' – '+englishSlot(slot.end) : localDigits(slot.start+'–'+slot.end))));
   const slotTime = (day, time, offset) => {
     const utc = Date.parse('2026-11-' + (22+day) + 'T' + time + ':00+08:00');
     return new Date(utc + Number(offset.slice(4,6))*3600000);
   };
   const cairoWeek = schedule.offsets.map(offset => {
     const format = new Intl.DateTimeFormat(copy.locale,{timeZone:'UTC',weekday:'short',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
-    const times = wrapSlots(group.schedule.map(slot =>
-      format.format(slotTime(slot.day,slot.start,offset)) + '–' + format.format(slotTime(slot.day,slot.end,offset))));
+    const times = wrapSlots(group.schedule.map(slot => {
+      if (variant === 'en') {
+        const start = slotTime(slot.day,slot.start,offset);
+        const end = slotTime(slot.day,slot.end,offset);
+        return beijingWeek.format(start)+' '+rosterCompactTime(rosterEnglishTime.format(start))+' – '+rosterCompactTime(rosterEnglishTime.format(end));
+      }
+      return format.format(slotTime(slot.day,slot.start,offset)) + '–' + format.format(slotTime(slot.day,slot.end,offset));
+    }));
     const season = offset === 'UTC+02:00' ? copy.standard : copy.summer;
     return times + ' (' + copy.cairo + ', ' + season + ', ' + offset + ')';
   });
@@ -171,14 +187,15 @@ function rosterBatchSheet(groups, schedules, variant, sentDate) {
   const number = new Intl.NumberFormat(copy.locale);
   const send = dateFormat.format(new Date(sentDate));
   const titles = arabic
-    ? ['ملخص الدفعة','رمز الفصل','الدورة','المستوى','حصص أسبوعيًا','الجدول (توقيت بكين، UTC+08:00)','الجدول (توقيت القاهرة)','تاريخ إرسال الدفعة','البدء المتوقع','الانتهاء المتوقع','إجمالي الساعات','عدد الطلاب','رسوم الدورة لكل طالب (جنيه مصري)']
-    : ['Class Batch Summary','Class code','Course','Level','Lessons per week','Schedule (Beijing, UTC+08:00)','Schedule (Cairo)','Submission date','Expected start date','Expected end date','Total hours','Students','Course fee per student (EGP)'];
+    ? ['ملخص الدفعة','رمز الفصل','الدورة','المستوى','حصص أسبوعيًا','الجدول (توقيت بكين، UTC+08:00)','الجدول (توقيت القاهرة)','تاريخ إرسال الدفعة','البدء المتوقع','الانتهاء المتوقع','إجمالي الساعات','عدد الطلاب','إجمالي رسوم الفصل (جنيه مصري)']
+    : ['Class Batch Summary','Class code','Course','Level','Lessons per week','Schedule (Beijing, UTC+08:00)','Schedule (Cairo)','Submission date','Expected start date','Expected end date','Total hours','Students','Total Class Fee (EGP)'];
   const [name,...columns] = titles;
   const rows = [[arabic ? 'ملخص الفصول المرسلة – '+send : 'Class submission summary – '+send], columns];
   const formattedSlots = (slots, hours) => slots.map(slot => {
     const day = '2026-11-' + (22+slot.day);
     const start = new Date(Date.parse(day+'T'+slot.start+':00Z') + hours*3600000);
     const end = new Date(Date.parse(day+'T'+slot.end+':00Z') + hours*3600000);
+    if (!arabic) return weekday.format(start)+' '+rosterCompactTime(rosterEnglishTime.format(start))+' – '+rosterCompactTime(rosterEnglishTime.format(end));
     return weekday.format(start) + ' ' + time.format(start) + '–' + time.format(end);
   }).join('\n');
   for (const group of groups) {
@@ -190,7 +207,7 @@ function rosterBatchSheet(groups, schedules, variant, sentDate) {
     rows.push([group.exportCode,courseName,group.level,
       arabic?number.format(group.schedule.length):group.schedule.length,
       formattedSlots(group.schedule,0),cairo || copy.unknown,send,date(schedule.first),date(schedule.last),
-      course?.[2] ?? copy.unknown,group.occupied,course?.[3] ?? copy.unknown]);
+      course?.[2] ?? copy.unknown,group.occupied,course ? course[3] * 10 : copy.unknown]);
   }
   return {name, rows, header:1, title:true, rtl:arabic, widths:[19,32,12,18,33,34,22,23,23,16,14,36]};
 }
@@ -260,7 +277,7 @@ async function rosterExport(request, db, path) {
     return problem('请检查导出版本、排课日期和停课日期。',400);
   }
   // Reuse the existing roster projection and joins for every selected class.
-  const statements = summaryOnly ? [] : groups.map(group=>schoolMembersStatement(db,group.id));
+  const statements = summaryOnly ? [] : groups.map(group=>schoolMembersStatement(db,group.id,true));
   for (let start=0; start<statements.length; start+=25) {
     const batch = await db.batch(statements.slice(start,start+25));
     for (const [i, result] of batch.entries()) groups[start+i].members = result.results;
@@ -307,10 +324,11 @@ async function rosterAll(db) {
       whatsapp_pending,returning_student,previous_course,school_student_id,needs_review,target_languages,remarks,created_at,updated_at,consented_at
       FROM student_profiles ORDER BY created_at,student_id`),
     db.prepare(`SELECT s.group_id,g.language,g.level,g.schedule,g.cancelled_at,p.student_id,
-      s.nickname,s.wechat_id,s.english_name,s.joined_at
+      COALESCE(p.nickname,s.nickname) AS nickname,COALESCE(p.wechat_id,s.wechat_id) AS wechat_id,
+      COALESCE(p.english_name,s.english_name) AS english_name,s.joined_at
       FROM seats s LEFT JOIN groups g ON g.id=s.group_id
       LEFT JOIN student_profile_links link ON link.visitor=s.visitor
-      LEFT JOIN student_profiles p ON p.visitor=COALESCE(link.profile_visitor,s.visitor)
+      LEFT JOIN student_profiles p ON p.visitor=${rosterProfileJoin}
       ORDER BY s.joined_at,s.rowid`),
   ]);
   const date = value=>value==null?'':new Date(Number(value)).toISOString();

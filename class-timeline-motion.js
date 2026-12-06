@@ -6,7 +6,8 @@ const timelineCompanion = (() => {
   const accents = [
     null, 'drop', 'stars', 'flowers', 'boat', 'petals', 'bird', 'leaves', 'feather', 'drops',
   ];
-  const variantsCount = 9 * accents.length;
+  const holiday = document.body.hasAttribute('data-holiday-theme');
+  const variantsCount = holiday ? holidayPrinceVariants.length : 9 * accents.length;
   let variant;
   let gesture;
   let current;
@@ -30,6 +31,11 @@ const timelineCompanion = (() => {
     let next = Math.floor(Math.random() * (variant === undefined ? variantsCount : variantsCount - 1));
     if (variant !== undefined && next >= variant) next++;
     variant = next;
+    if (holiday) {
+      prince.src = '/assets/holiday-prince-' + holidayPrinceVariants[variant] + '.webp';
+      detail.hidden = true;
+      return;
+    }
     const pose = Math.floor(variant / accents.length) + 1;
     const accent = accents[variant % accents.length];
     prince.src = '/assets/timeline-pose-' + pose + '.webp';
