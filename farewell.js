@@ -204,6 +204,8 @@
   function setupHeroVideo() {
     const video = byId('hero-video');
     const ambientBg = document.querySelector('.hero-ambient-bg');
+    const ambientCanvas = byId('hero-ambient-canvas');
+    const ambientCtx = ambientCanvas ? ambientCanvas.getContext('2d') : null;
     const playOverlay = byId('hero-play-overlay');
     const playBtn = byId('hero-toggle-play');
     const muteBtn = byId('hero-toggle-mute');
@@ -219,6 +221,31 @@
     video.volume = 0.42;
     if (ambientBg) ambientBg.src = chosen.poster;
     video.load();
+
+    // Live color-matched starry extension canvas behind portrait video (~12fps, ultra lightweight)
+    let ambientTimer = 0;
+    const paintAmbient = () => {
+      if (!ambientCtx || chosen.orientation !== 'portrait' || shouldReduceMotion()) return;
+      if (video.paused || document.hidden || video.readyState < 2) return;
+      try {
+        ambientCtx.drawImage(video, 0, 0, ambientCanvas.width, ambientCanvas.height);
+        ambientCanvas.classList.add('is-live');
+      } catch (_) {}
+    };
+    const startAmbientLoop = () => {
+      if (ambientTimer || chosen.orientation !== 'portrait' || shouldReduceMotion()) return;
+      paintAmbient();
+      ambientTimer = setInterval(paintAmbient, 85);
+    };
+    const stopAmbientLoop = () => {
+      if (ambientTimer) { clearInterval(ambientTimer); ambientTimer = 0; }
+    };
+    video.addEventListener('play', startAmbientLoop);
+    video.addEventListener('pause', stopAmbientLoop);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopAmbientLoop();
+      else if (!video.paused) startAmbientLoop();
+    });
 
     const updatePlayIcon = () => {
       const paused = video.paused;
