@@ -81,7 +81,7 @@
     if (copy.introOverlay?.hint) byId('intro-hint').textContent = copy.introOverlay.hint;
     if (copy.hero?.playLabel) byId('hero-play-text').textContent = copy.hero.playLabel;
 
-    byId('lookup-heading').textContent = copy.lookup?.heading || '查一下我的班';
+    byId('lookup-heading').textContent = copy.lookup?.heading || '我的班级';
     byId('lookup-input').placeholder = copy.lookup?.placeholder || '输入微信昵称、英文名或班号';
     byId('lookup-submit').textContent = copy.lookup?.button || '查班';
 

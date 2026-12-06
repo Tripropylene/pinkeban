@@ -1024,7 +1024,7 @@ button { cursor: pointer; }
 
 .notice-card {
   position: relative;
-  padding: 20px 18px;
+  padding: clamp(18px, 4vw, 28px);
   border-radius: 18px;
   border: 1px solid var(--glass-edge-soft);
   background:
@@ -1036,21 +1036,33 @@ button { cursor: pointer; }
 }
 
 .notice-card h1 {
-  font-family: var(--font-serif);
-  font-size: clamp(21px, 5vw, 25px);
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: clamp(1.4rem, 1.25rem + 0.55vw, 1.65rem);
+  font-weight: 600;
   line-height: 1.35;
-  color: var(--ink);
-  letter-spacing: 0.02em;
-  margin-bottom: 12px;
+  color: #f7e9cf;
+  letter-spacing: 0.035em;
+  margin: 0 0 14px;
 }
 
 .notice-body {
   display: grid;
-  gap: 10px;
-  color: #dce2ec;
-  font-size: 14.5px;
-  line-height: 1.76;
+  gap: 12px;
+  max-inline-size: 38em;
+  color: #e3e8f0;
+  font-family: var(--font-sans);
+  font-size: clamp(16px, 15px + 0.2vw, 17px);
+  line-height: 1.8;
+}
+
+.notice-body p {
+  margin: 0;
+}
+
+.notice-body p:last-child {
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-edge);
+  color: #f2dfbe;
 }
 
 /* ===================== Batch 2 & Batch 3 Sections (Default Expanded) ===================== */
@@ -1106,9 +1118,9 @@ button { cursor: pointer; }
 }
 
 .schedule-group-title {
-  font-family: var(--font-serif);
-  font-size: 15.5px;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
   color: var(--brass-bright);
   letter-spacing: 0.02em;
 }
@@ -1155,17 +1167,19 @@ button { cursor: pointer; }
 }
 
 .class-code-pill {
-  font-family: var(--font-serif);
-  font-size: 15.5px;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 
 .class-lang-tag {
-  font-size: 12px;
-  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 
 .class-row-right {
@@ -1239,9 +1253,9 @@ button { cursor: pointer; }
   border: 1px solid rgba(238, 214, 178, 0.2);
   background: rgba(16, 25, 41, 0.65);
   color: var(--ink);
-  font-family: var(--font-serif);
-  font-size: 14px;
-  font-weight: 650;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition: border-color 0.16s, background 0.16s, color 0.16s;
 }
@@ -1747,7 +1761,7 @@ button { cursor: pointer; }
   <section id="lookup-section" class="lookup-section" aria-labelledby="lookup-heading">
     <div class="lookup-card">
       <div class="lookup-heading">
-        <h2 id="lookup-heading">查一下我的班</h2>
+        <h2 id="lookup-heading">我的班级</h2>
         <span>无需管理码</span>
       </div>
       <form id="lookup-form" class="lookup-form" autocomplete="off">
