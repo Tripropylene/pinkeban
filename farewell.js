@@ -72,11 +72,10 @@
     }
   }
 
-  // ===================== 1. Hydrate Text from copy.js & Mount Preserved Menu =====================
+  // ===================== 1. Hydrate Text from copy.js and Connect Class Timeline =====================
   function hydrateStaticCopy() {
     if (copy.pageTitle) document.title = copy.pageTitle;
     if (copy.brand) byId('brand-name').textContent = copy.brand;
-    if (copy.menu?.label) byId('menu-label').textContent = copy.menu.label;
     if (copy.introOverlay?.skip) byId('intro-skip').textContent = copy.introOverlay.skip;
     if (copy.introOverlay?.hint) byId('intro-hint').textContent = copy.introOverlay.hint;
     if (copy.hero?.playLabel) byId('hero-play-text').textContent = copy.hero.playLabel;
@@ -95,6 +94,7 @@
     byId('batch2-title').textContent = copy.batch2?.title || '第二批预计首课';
     byId('batch2-sub').textContent = copy.batch2?.subtitle || '';
     byId('batch2-note').textContent = copy.batch2?.note || '';
+    byId('open-class-timeline').textContent = copy.batch2?.timeline || '查看送班时间表';
 
     byId('batch3-title').textContent = copy.batch3?.title || '第三批班级';
     byId('batch3-sub').textContent = copy.batch3?.subtitle || '';
@@ -105,79 +105,22 @@
     byId('ticket-modal-close').textContent = copy.lookup?.closeModal || '关闭';
   }
 
-  function setupMenu() {
-    const menu = byId('home-menu');
-    const trigger = menu.querySelector('summary');
-    const actions = byId('home-menu-actions');
-    actions.replaceChildren();
-
-    const closeMenu = (restoreFocus = false) => {
-      menu.open = false;
-      if (restoreFocus) trigger.focus();
-    };
-
-    const lookupBtn = el('button', '', '');
-    lookupBtn.type = 'button';
-    lookupBtn.append(el('span', '', copy.menu?.lookup || '查班 / 找同学'));
-    lookupBtn.addEventListener('click', () => {
-      closeMenu();
-      const target = byId('lookup-section');
-      target.scrollIntoView({ behavior: shouldReduceMotion() ? 'auto' : 'smooth', block: 'start' });
-      setTimeout(() => byId('lookup-input').focus(), 220);
-    });
-    actions.append(lookupBtn);
-
+  function setupClassTimeline() {
     const timelineDialog = byId('class-timeline-modal');
-    if (timelineDialog) {
-      const timelineBtn = el('button', 'menu-timeline', '');
-      timelineBtn.type = 'button';
-      timelineBtn.id = 'open-class-timeline';
-      timelineBtn.setAttribute('aria-haspopup', 'dialog');
-      timelineBtn.append(el('span', '', copy.menu?.timeline || '查看送班时间表'), el('span', 'menu-tag', '✿'));
-      timelineBtn.addEventListener('click', () => {
-        closeMenu();
-        const template = byId('class-timeline-zh');
-        if (template) {
-          byId('class-timeline-content').replaceChildren(template.content.cloneNode(true));
-        }
-        const closeBtn = byId('close-class-timeline');
-        if (closeBtn) closeBtn.textContent = '关闭';
-        if (typeof timelineCompanion !== 'undefined' && timelineCompanion.prepare) {
-          timelineCompanion.prepare();
-        }
-        timelineDialog.showModal();
-        timelineDialog.scrollTop = 0;
-      });
-      actions.append(timelineBtn);
-    }
+    if (!timelineDialog) return;
 
-    actions.append(el('div', 'menu-divider'));
-
-    const links = [
-      { href: '/christmas-tree', label: copy.menu?.christmasTree || '星光圣诞树', tag: '✦' },
-      { href: '/everglow', label: copy.menu?.everglow || '秘境魔法学院（3D）', tag: '3D' },
-      { href: '/everglow/study.html', label: copy.menu?.lightStudy || '轻量学习', tag: '✧' },
-    ];
-    for (const item of links) {
-      const a = el('a', '', '');
-      a.href = item.href;
-      a.append(el('span', '', item.label), el('span', 'menu-tag', item.tag));
-      actions.append(a);
-    }
-
-    actions.addEventListener('click', event => {
-      if (event.target.closest('a, button:not(:disabled)')) closeMenu();
-    }, { capture: true });
-
-    document.addEventListener('click', event => {
-      if (menu.open && !menu.contains(event.target)) closeMenu();
-    });
-
-    menu.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && menu.open) {
-        event.preventDefault();
-        closeMenu(true);
+    byId('open-class-timeline').addEventListener('click', () => {
+      const template = byId('class-timeline-zh');
+      if (template) {
+        byId('class-timeline-content').replaceChildren(template.content.cloneNode(true));
       }
+      const closeBtn = byId('close-class-timeline');
+      if (closeBtn) closeBtn.textContent = '关闭';
+      if (typeof timelineCompanion !== 'undefined' && timelineCompanion.prepare) {
+        timelineCompanion.prepare();
+      }
+      timelineDialog.showModal();
+      timelineDialog.scrollTop = 0;
     });
   }
 
@@ -1526,16 +1469,19 @@
     };
 
     btn.addEventListener('click', () => {
+      if (btn.classList.contains('is-lit')) {
+        location.assign('/christmas-tree');
+        return;
+      }
       btn.classList.add('is-lit');
-      btn.setAttribute('aria-pressed', 'true');
-      caption.textContent = copy.footer?.lampLit || '灯亮啦';
+      caption.textContent = copy.footer?.lampLit || '再点一次';
       launchMiniFirework();
     });
   }
 
   // ===================== Bootstrap =====================
   hydrateStaticCopy();
-  setupMenu();
+  setupClassTimeline();
   renderBatch2();
   renderBatch3();
   setupLookup();

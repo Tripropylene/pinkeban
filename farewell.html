@@ -116,15 +116,13 @@ h1, h2, h3, p { margin: 0; }
 button, input, a { font: inherit; }
 button { cursor: pointer; }
 
-/* ===================== Top Navigation & Preserved #home-menu ===================== */
+/* ===================== Site Header ===================== */
 .top-nav {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   min-height: 54px;
   padding: calc(8px + env(safe-area-inset-top, 0px)) 2px 8px;
   margin-bottom: 4px;
@@ -156,100 +154,6 @@ button { cursor: pointer; }
   color: var(--brass-bright);
   font-size: 16px;
   box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.25), 0 2px 10px rgba(8, 13, 24, 0.35);
-}
-
-#home-menu {
-  position: relative;
-  z-index: 25;
-}
-
-#home-menu > summary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 72px;
-  height: 36px;
-  padding: 0 13px;
-  list-style: none;
-  cursor: pointer;
-  border-radius: 999px;
-  border: 1px solid var(--glass-edge);
-  background: linear-gradient(180deg, rgba(40, 56, 82, 0.76), rgba(24, 35, 54, 0.84));
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.14), 0 4px 14px rgba(8, 13, 24, 0.3);
-  transition: border-color 0.2s, background 0.2s;
-}
-
-#home-menu > summary::-webkit-details-marker { display: none; }
-#home-menu[open] > summary,
-#home-menu > summary:hover {
-  border-color: rgba(246, 216, 156, 0.45);
-  background: rgba(45, 62, 90, 0.9);
-}
-
-.menu-bars {
-  width: 13px;
-  height: 1.6px;
-  border-radius: 2px;
-  background: currentColor;
-  box-shadow: 0 -4px 0, 0 4px 0;
-  display: inline-block;
-}
-
-.home-menu-actions {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: min(232px, calc(100vw - 28px));
-  padding: 6px;
-  border-radius: 16px;
-  border: 1px solid rgba(238, 214, 178, 0.24);
-  background: rgba(20, 30, 47, 0.95);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 18px 42px rgba(5, 9, 18, 0.56), inset 0 1px 0 rgba(255, 246, 228, 0.1);
-}
-
-.home-menu-actions > a,
-.home-menu-actions > button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink);
-  text-decoration: none;
-  text-align: left;
-  font-size: 14px;
-  font-weight: 500;
-  transition: background 0.16s, color 0.16s;
-}
-
-.home-menu-actions > a:hover,
-.home-menu-actions > button:hover {
-  background: rgba(230, 184, 106, 0.14);
-  color: var(--brass-bright);
-}
-
-.menu-tag {
-  font-size: 11px;
-  color: var(--brass);
-  opacity: 0.88;
-}
-
-.menu-divider {
-  height: 1px;
-  margin: 4px 10px;
-  background: rgba(238, 214, 178, 0.12);
 }
 
 /* ===================== Hero Video Section (~40% mobile height, rose-safe portrait blend) ===================== */
@@ -1091,6 +995,18 @@ button { cursor: pointer; }
   color: var(--muted);
 }
 
+.schedule-timeline-btn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--brass-bright);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .day-groups,
 .lang-groups {
   display: grid;
@@ -1707,13 +1623,6 @@ button { cursor: pointer; }
       <span class="brand-mark" aria-hidden="true">✦</span>
       <span id="brand-name">语言小班</span>
     </a>
-    <details id="home-menu">
-      <summary aria-label="菜单">
-        <span class="menu-bars" aria-hidden="true"></span>
-        <span id="menu-label">菜单</span>
-      </summary>
-      <div class="home-menu-actions" id="home-menu-actions"></div>
-    </details>
   </header>
 
   <!-- Hero Video (Replaces original Little Prince hero; ~40% viewport height on mobile) -->
@@ -1798,6 +1707,7 @@ button { cursor: pointer; }
     <div class="section-header">
       <h2 id="batch2-title"></h2>
       <p id="batch2-sub" class="section-sub"></p>
+      <button id="open-class-timeline" class="schedule-timeline-btn" type="button" aria-haspopup="dialog" aria-controls="class-timeline-modal">查看送班时间表</button>
     </div>
     <div id="batch2-list" class="day-groups"></div>
     <p id="batch2-note" class="batch-note"></p>
@@ -1816,7 +1726,7 @@ button { cursor: pointer; }
   <footer class="farewell-footer">
     <div class="footer-lamp-stage">
       <canvas id="footer-fx-canvas" aria-hidden="true"></canvas>
-      <button id="footer-lamp-btn" class="footer-lamp-btn" type="button" aria-pressed="false" aria-label="点亮页尾小灯">
+      <button id="footer-lamp-btn" class="footer-lamp-btn" type="button">
         <span class="lamp-halo" aria-hidden="true"></span>
         <svg class="lamp-svg" viewBox="0 0 48 64" fill="none" aria-hidden="true">
           <path d="M18 11C18 7.5 20.7 5 24 5C27.3 5 30 7.5 30 11" stroke="#d8ad66" stroke-width="2" stroke-linecap="round"/>

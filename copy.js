@@ -53,6 +53,7 @@ window.FAREWELL_COPY = {
   batch2: {
     title: '第二批预计首课',
     subtitle: '北京时间 · 点班号展开同班名单',
+    timeline: '查看送班时间表',
     note: '如有调整，以班群通知为准；学校开具收据后，管理员会发给大家。',
     days: [
       {
@@ -108,16 +109,7 @@ window.FAREWELL_COPY = {
 
   footer: {
     lampHint: '点亮这盏小灯',
-    lampLit: '灯亮啦',
+    lampLit: '再点一次',
     blessing: '圣诞快乐，上课顺利，身体健康，每天开心。',
-  },
-
-  menu: {
-    label: '菜单',
-    lookup: '查班 / 找同学',
-    timeline: '查看送班时间表',
-    christmasTree: '星光圣诞树',
-    everglow: '秘境魔法学院（3D）',
-    lightStudy: '轻量学习',
   },
 };
