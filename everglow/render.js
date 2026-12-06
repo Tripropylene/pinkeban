@@ -55,12 +55,17 @@ export function renderer(canvas){
   const shaders=[
     [gl.VERTEX_SHADER,`attribute vec3 p,n,c;attribute vec2 fx;uniform vec3 eye,right,up,forward,offset;uniform vec2 lens;uniform float time;varying vec3 color,normal,position;varying vec2 effect;varying float depth;
       void main(){vec3 v=p+offset;v.y+=sin(v.x*1.2+v.z*.7+time*2.)*.073*fx.y;vec3 d=v-eye;float z=dot(d,forward);gl_Position=vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,z*1.0004-.13,z);color=c;normal=n;position=v;effect=fx;depth=z;}`],
-    [gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color,normal,position;varying vec2 effect;varying float depth;uniform float time,dusk;uniform vec3 atmosphere;void main(){
-      vec3 n=normalize(normal);float light=.58+.44*abs(dot(n,normalize(vec3(-.6,.82,.4))));float grain=fract(sin(dot(floor(position*24.),vec3(12.37,63.5,31.7)))*2348.5);
-      float surface=(1.-effect.x*.6)*(.07*sin(position.x*8.2+position.z*6.7)*sin(position.y*9.+position.z*3.5));
-      vec3 col=color*(light+.105*grain+surface)*mix(vec3(1.,1.,1.05),vec3(1.15,.92,.88),dusk)+color*effect.x*.55;
-      if(effect.y>.1){float w=pow(.5+.5*sin(position.x*2.7+position.z*3.1+sin(position.z*1.5-time)+time*2.),10.);col+=w*vec3(.22,.47,.54); }
-      float fog=1.-exp(-max(0.,depth-9.)*.0105);gl_FragColor=vec4(mix(col,atmosphere,fog*.89),1.);}`]
+    [gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 color,normal,position;varying vec2 effect;varying float depth;uniform float time,dusk;uniform vec3 atmosphere,eye;void main(){
+      vec3 n=normalize(normal);vec3 viewDir=normalize(eye-position);
+      float sunDiff=.56+.44*abs(dot(n,normalize(vec3(-.58,.82,.42))));
+      float hemi=.5+.5*n.y;
+      vec3 ambientTint=mix(vec3(.96,.85,.82),vec3(.88,.94,1.06),hemi);
+      float rim=pow(1.-max(0.,abs(dot(n,viewDir))),2.6)*(1.-effect.y*.6);
+      float grain=fract(sin(dot(floor(position*24.),vec3(12.37,63.5,31.7)))*2348.5);
+      float surface=(1.-effect.x*.6)*(.065*sin(position.x*8.2+position.z*6.7)*sin(position.y*9.+position.z*3.5));
+      vec3 col=color*(sunDiff+.09*grain+surface)*ambientTint*mix(vec3(1.02,.99,1.04),vec3(1.14,.94,.89),dusk)+color*effect.x*.72+rim*mix(vec3(.24,.28,.38),vec3(.38,.27,.22),dusk)*.34;
+      if(effect.y>.1){float w=pow(.5+.5*sin(position.x*2.6+position.z*3.0+sin(position.z*1.4-time)+time*1.85),8.);float shimmer=pow(.5+.5*cos(position.x*4.1-position.z*2.3+time*1.3),12.);col+=w*vec3(.32,.46,.58)+shimmer*vec3(.52,.40,.24); }
+      float fog=1.-exp(-max(0.,depth-10.)*.0098);gl_FragColor=vec4(mix(col,atmosphere,fog*.85),1.);}`]
   ];
   for(const [type,source] of shaders){
     const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
@@ -95,7 +100,7 @@ export function renderer(canvas){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
     const f=unit(sub(target,eye)),r=unit(cross(f,[0,1,0])),u=cross(r,f);
     const lens=[1.35/Math.max(.55,w/h),1.35],dusk=.5+.5*Math.sin(time/110);
-    const sky=[.081+dusk*.045,.083+dusk*.025,.203+dusk*.055];
+    const sky=[.078+dusk*.048,.098+dusk*.034,.186+dusk*.048];
     gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const [k,value] of Object.entries({eye,right:r,up:u,forward:f,atmosphere:sky}))gl.uniform3fv(uniforms[k],value);
     gl.uniform2fv(uniforms.lens,lens);gl.uniform1f(uniforms.time,time);gl.uniform1f(uniforms.dusk,dusk);
@@ -139,14 +144,14 @@ export function compatibleRenderer(canvas){
     camera={eye,f,r,u,lens:[1.35/Math.max(.55,w/h),1.35],time};
     const bg=ctx.createLinearGradient(0,0,0,h);
     const eastern=target[0]>145;
-    bg.addColorStop(0,eastern?'#16152e':'#090c28');
-    bg.addColorStop(.62,eastern?'#493258':'#222e5e');
-    bg.addColorStop(1,eastern?'#8c556b':'#655286');
+    bg.addColorStop(0,eastern?'#181c2f':'#0c1428');
+    bg.addColorStop(.58,eastern?'#3b3146':'#1f2f4d');
+    bg.addColorStop(1,eastern?'#8c6266':'#5b5369');
     ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
     const horizon=ctx.createRadialGradient(w*.56,h*.49,0,w*.56,h*.49,Math.max(w,h)*.7);
-    horizon.addColorStop(0,eastern?'#efad812e':'#91baff37');
-    horizon.addColorStop(.49,eastern?'#af6e9540':'#7b61cb32');
-    horizon.addColorStop(1,'#22224f00');
+    horizon.addColorStop(0,eastern?'#f3bc8934':'#f0c98d2b');
+    horizon.addColorStop(.49,eastern?'#b87c7e38':'#8ca6cf2c');
+    horizon.addColorStop(1,'#18223800');
     ctx.fillStyle=horizon;ctx.fillRect(0,0,w,h);
     queue=[];
     return camera;

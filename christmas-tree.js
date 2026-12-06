@@ -1,8 +1,8 @@
 const language = new URLSearchParams(location.search).get('lang');
 const copy = {
-  zh: ['星光圣诞树','返回拼课小班','散开星光','聚回圣诞树','转一转','开启手势','关闭手势','拖动转树 · 点挂件','正在准备手势识别…','张手靠近星光，握拳回到树前。','摄像头或手势识别暂不可用，仍可轻点和拖动。'],
-  en: ['Starlight Christmas Tree','Back to classes','Scatter lights','Rebuild tree','Rotate','Enable gestures','Turn off gestures','Drag to turn the tree. Tap a charm to open it.','Getting gestures ready…','Open your palm to move closer. Make a fist to return.','Gestures are unavailable. You can still tap and drag.'],
-  ar: ['شجرة عيد الميلاد المضيئة','العودة إلى الفصول','انثر النجوم','أعد تشكيل الشجرة','أدر الشجرة','فعّل التحكم بالإيماءات','أوقف التحكم بالإيماءات','اسحب لتدوير الشجرة، والمس زينة لفتحها.','جارٍ إعداد التحكم بالإيماءات…','افتح كفك للاقتراب من النجوم، وأغلق قبضتك للعودة.','التحكم بالإيماءات غير متاح. يمكنك اللمس والسحب.'],
+  zh: ['星光圣诞树','‹ 返回语言小班','散开星光','聚回圣诞树','转一转','开启手势','关闭手势','拖动转树 · 点挂件','正在准备手势识别…','张手靠近星光，握拳回到树前。','摄像头或手势识别暂不可用，仍可轻点和拖动。'],
+  en: ['Starlight Christmas Tree','‹ Back to classes','Scatter lights','Rebuild tree','Rotate','Enable gestures','Turn off gestures','Drag to turn the tree. Tap a charm to open it.','Getting gestures ready…','Open your palm to move closer. Make a fist to return.','Gestures are unavailable. You can still tap and drag.'],
+  ar: ['شجرة عيد الميلاد المضيئة','العودة إلى الفصول ›','انثر النجوم','أعد تشكيل الشجرة','أدر الشجرة','فعّل التحكم بالإيماءات','أوقف التحكم بالإيماءات','اسحب لتدوير الشجرة، والمس زينة لفتحها.','جارٍ إعداد التحكم بالإيماءات…','افتح كفك للاقتراب من النجوم، وأغلق قبضتك للعودة.','التحكم بالإيماءات غير متاح. يمكنك اللمس والسحب.'],
 };
 const locale = Object.hasOwn(copy,language) ? language : 'zh';
 const strings = copy[locale];
@@ -19,6 +19,11 @@ document.title = title;
 const byId = id => document.getElementById(id);
 byId('back').textContent = back;
 byId('back').href = locale === 'ar' ? '/?lang=ar' : locale === 'en' ? '/?lang=en' : '/';
+const toEverglow = byId('tree-to-everglow');
+if (toEverglow) {
+  toEverglow.textContent = { zh: '✦ 3D 魔法学院', en: '✦ Everglow 3D', ar: '✦ أكاديمية إيفرغلو' }[locale];
+  toEverglow.href = locale === 'zh' ? '/everglow' : '/everglow?lang=' + locale;
+}
 byId('hint').textContent = hint;
 const status = byId('status');
 const gestureToggle = byId('gesture-toggle');
@@ -138,7 +143,59 @@ function firstActOrnaments(scale,cos,sin,tiltCos,tiltSin){
   }
   ctx.globalAlpha=1;
 }
-const snow = Array.from({length:100}, () => ({x:Math.random(),y:Math.random(),speed:random(.01,.045),size:random(.5,1.5)}));
+const snow = Array.from({length:110}, (_,i) => ({
+  x:Math.random(), y:Math.random(), speed:random(.008,.038),
+  size:random(.7,2.1), drift:random(0,tau), warm:i%6===0,
+}));
+const bokehMotes = Array.from({length:18}, () => ({
+  x:random(.08,.92), y:random(.12,.86), r:random(6,18),
+  phase:random(0,tau), speed:random(.0006,.0014),
+  hue:Math.random()<.55 ? '245,210,142' : (Math.random()<.5 ? '224,168,166' : '192,220,248'),
+}));
+function drawTreeAura(time, scale) {
+  if (blend > .92) return;
+  const vis = 1 - blend * .85;
+  ctx.save();
+  // Soft volumetric golden-rose glow cradling the tree
+  const cx = width * .5, cy = height * .49;
+  const halo = ctx.createRadialGradient(cx, cy, scale * .06, cx, cy, scale * .92);
+  halo.addColorStop(0, silverTree ? `rgba(196,224,255,${.16*vis})` : `rgba(246,208,136,${.18*vis})`);
+  halo.addColorStop(.45, silverTree ? `rgba(168,196,232,${.07*vis})` : `rgba(218,158,154,${.07*vis})`);
+  halo.addColorStop(1, 'rgba(15,24,42,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, width, height);
+
+  // Shimmering snow-mirror reflection pool beneath the tree base
+  const poolY = height * .47 + scale * .93;
+  const poolRx = scale * .68, poolRy = scale * .12;
+  ctx.save();
+  ctx.translate(cx, poolY);
+  ctx.scale(1, poolRy / Math.max(1, poolRx));
+  const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, poolRx);
+  pool.addColorStop(0, silverTree ? `rgba(220,238,255,${.24*vis})` : `rgba(255,222,158,${.26*vis})`);
+  pool.addColorStop(.55, silverTree ? `rgba(166,198,236,${.09*vis})` : `rgba(224,168,132,${.09*vis})`);
+  pool.addColorStop(1, 'rgba(15,24,42,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath();
+  ctx.arc(0, 0, poolRx, 0, tau);
+  ctx.fill();
+  ctx.restore();
+
+  // Soft out-of-focus romantic bokeh motes drifting quietly in the background
+  for (const m of bokehMotes) {
+    const pulse = reduced.matches ? .55 : .35 + .45 * Math.sin(time * m.speed + m.phase);
+    const bx = m.x * width + (reduced.matches ? 0 : Math.sin(time * .0004 + m.phase) * 10);
+    const by = m.y * height + (reduced.matches ? 0 : Math.cos(time * .00035 + m.phase) * 8);
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, m.r);
+    g.addColorStop(0, `rgba(${m.hue},${(.14 * pulse * vis).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${m.hue},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, m.r, 0, tau);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 let width = 0, height = 0, angle = 0, targetAngle = 0, tilt = 0, targetTilt = 0, blend = 0, scattered = false;
 const uprightTiltLimit = Math.PI / 12;
 const clampTreeTilt = value => Math.max(-uprightTiltLimit, Math.min(uprightTiltLimit,value));
@@ -524,12 +581,15 @@ function draw(time) {
   const scale = regularTreeScale();
   ctx.clearRect(0,0,width,height);
   if (playing) drawGameSky(time);
-  else {drawSpaceWaves(time);drawDriftingWishStars(time)}
-  ctx.fillStyle = '#e5f5ff';
-  ctx.globalAlpha = .48;
+  else {drawSpaceWaves(time);drawTreeAura(time,scale);drawDriftingWishStars(time)}
   for (const flake of snow) {
     const y = still ? flake.y : (flake.y + time*.001*flake.speed) % 1;
-    ctx.fillRect(flake.x*width,y*height,flake.size,flake.size);
+    const sway = still ? 0 : Math.sin(time*.0008 + flake.drift) * 9;
+    ctx.globalAlpha = flake.warm ? .42 : .52;
+    ctx.fillStyle = flake.warm ? '#fae0a8' : '#edf6ff';
+    ctx.beginPath();
+    ctx.arc(flake.x*width + sway, y*height, flake.size*.78, 0, tau);
+    ctx.fill();
   }
   drawFirBranches(scale);
   for (let i=0;i<points.length;i++) {

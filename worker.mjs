@@ -1438,7 +1438,7 @@ export default {
         'Cache-Control':'no-cache',
         'X-Content-Type-Options':'nosniff',
         'Permissions-Policy':'camera=(self), microphone=()',
-        'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
+        'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
       }});
     }
     if (request.method === 'GET' && env.ASSETS && (url.pathname === '/hero.mp4' || url.pathname === '/hero-poster.jpg' || url.pathname === '/copy.js')) {
@@ -1472,7 +1472,7 @@ export default {
         'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',
         'Permissions-Policy': 'camera=(self), microphone=(self)',
-        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self'; connect-src https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
       } });
     }
     if (request.method === 'GET' && ['/', '/admin', '/my-class', '/school'].includes(url.pathname)) {

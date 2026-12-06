@@ -20,6 +20,11 @@ if(worldLang==='en'||worldLang==='ar')document.documentElement.lang=worldLang;
 const worldBack=document.querySelector('header a');
 worldBack.href=worldGuide.route('#winter');
 worldBack.textContent=worldGuide.translate('‹ 冬夜星河','‹ Winter starlight','ليلة شتوية ›');
+const worldHome=byId('world-home');
+if(worldHome){
+  worldHome.href=worldLang==='ar'?'/?lang=ar':'/';
+  worldHome.textContent=worldGuide.translate('首页','Home','الرئيسية');
+}
 const key='everglow-world-v1';
 const defaults={x:0,z:7,lang:'en',level:'beginner',quality:'auto',
   camera:'follow',hallOpen:true,prisms:[],entries:{},items:[],visited:['garden'],starPath:[],volume:[.34,.32,.36],decor:false};
