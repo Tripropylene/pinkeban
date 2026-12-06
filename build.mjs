@@ -111,8 +111,8 @@ const siteAssets = Object.fromEntries(readdirSync('assets')
   .filter(name => /^(?:storybook-(?:hero|holiday-aurora(?:-mobile)?(?:-motion)?)|holiday-(?:class-art-soft|sleigh-painted|prince-(?:sled|skate|lantern))|winter-postcard-(?:[1-9]|[12][0-9]|30)|winter-panorama-[a-z]+|winter-starlight-(?:paris|village|coast|santa)|winter-scene-(?:fir|fox|lantern|moon|prince|rose)|magic-scene-(?:english|french|spanish|arabic|ielts|prince)|class-timeline-(?:zh|en)|class-toys|prince-play-[a-z]+|class-illustrations|prince-follower(?:-[a-z]+)?|timeline-(?:feather|drops|letter-garden|prince-portrait|pose-[1-9]|margin-(?:drop|stars|flowers|boat|petals|bird|leaves|feather)))\.webp$/.test(name) || /^timeline-(?:wenkai|longcang|allura|dancing-script|naskh)\.ttf$/.test(name))
   .filter(name => holidayThemeEnabled || !/holiday|magic-/.test(name))
   .map(name => ['/assets/' + name, readFileSync('assets/' + name).toString('base64')]));
-if (existsSync('hero-poster.jpg')) {
-  siteAssets['/hero-poster.jpg'] = readFileSync('hero-poster.jpg').toString('base64');
+for (const poster of ['hero-poster.jpg', 'hero-aurora-poster.jpg']) {
+  if (existsSync(poster)) siteAssets['/' + poster] = readFileSync(poster).toString('base64');
 }
 const worker = readFileSync('worker.mjs', 'utf8');
 const profiles = readFileSync('profiles.mjs', 'utf8');
@@ -154,7 +154,7 @@ delete everglowFiles['lessons.js'];
 delete everglowFiles['lesson-extra.js'];
 mkdirSync('dist/server', { recursive: true });
 mkdirSync('dist/client', { recursive: true });
-for (const staticFile of ['hero.mp4', 'hero-poster.jpg', 'copy.js']) {
+for (const staticFile of ['hero.mp4', 'hero-poster.jpg', 'hero-aurora.mp4', 'hero-aurora-poster.jpg', 'copy.js']) {
   if (existsSync(staticFile)) copyFileSync(staticFile, 'dist/client/' + staticFile);
 }
 writeFileSync('dist/server/index.js',

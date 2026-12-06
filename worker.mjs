@@ -1441,7 +1441,7 @@ export default {
         'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
       }});
     }
-    if (request.method === 'GET' && env.ASSETS && (url.pathname === '/hero.mp4' || url.pathname === '/hero-poster.jpg' || url.pathname === '/copy.js')) {
+    if (request.method === 'GET' && env.ASSETS && ['/hero.mp4', '/hero-poster.jpg', '/hero-aurora.mp4', '/hero-aurora-poster.jpg', '/copy.js'].includes(url.pathname)) {
       const assetRes = await env.ASSETS.fetch(request);
       if (assetRes && assetRes.status !== 404) return assetRes;
     }

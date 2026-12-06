@@ -108,7 +108,7 @@ window.FAREWELL_COPY = {
   footer: {
     lampHint: '点亮这盏小灯',
     lampLit: '灯亮啦',
-    blessing: '新年快乐，新的一年上课顺利，身体健康，每天开心。',
+    blessing: '圣诞快乐，上课顺利，身体健康，每天开心。',
   },
 
   menu: {

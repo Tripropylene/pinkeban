@@ -181,16 +181,42 @@
     });
   }
 
-  // ===================== 2. Hero Video Controller (WeChat & Mobile Friendly) =====================
+  // ===================== 2. Hero Video Controller (Random 2 Videos + Softer Volume) =====================
   let heroReadyToPlay = false;
+  const HERO_VIDEOS = [
+    { src: './hero.mp4', poster: './hero-poster.jpg', position: 'center 45%' },
+    { src: './hero-aurora.mp4', poster: './hero-aurora-poster.jpg', position: 'center center' },
+  ];
+
+  function pickRandomHeroVideo() {
+    let idx = Math.floor(Math.random() * HERO_VIDEOS.length);
+    try {
+      const prev = sessionStorage.getItem('pinke_last_hero_idx');
+      // Slightly vary on consecutive reloads while staying random across visits
+      if (prev !== null && Math.random() < 0.72) {
+        idx = (Number(prev) + 1) % HERO_VIDEOS.length;
+      }
+      sessionStorage.setItem('pinke_last_hero_idx', String(idx));
+    } catch (_) {}
+    return HERO_VIDEOS[idx] || HERO_VIDEOS[0];
+  }
 
   function setupHeroVideo() {
     const video = byId('hero-video');
+    const ambientBg = document.querySelector('.hero-ambient-bg');
     const playOverlay = byId('hero-play-overlay');
     const playBtn = byId('hero-toggle-play');
     const muteBtn = byId('hero-toggle-mute');
     const playIcon = byId('hero-play-icon');
     const muteIcon = byId('hero-mute-icon');
+
+    const chosen = pickRandomHeroVideo();
+    video.poster = chosen.poster;
+    video.src = chosen.src;
+    video.style.objectPosition = chosen.position;
+    video.volume = 0.42;
+    if (ambientBg) ambientBg.src = chosen.poster;
+    video.load();
 
     const updatePlayIcon = () => {
       const paused = video.paused;
@@ -647,7 +673,7 @@
 
     ctx.fillStyle = '#737d8c';
     ctx.font = '500 16px "PingFang SC", sans-serif';
-    ctx.fillText(copy.footer?.blessing || '新年快乐，上课顺利。', lx, py + ph - 36);
+    ctx.fillText(copy.footer?.blessing || '圣诞快乐，上课顺利。', lx, py + ph - 36);
 
     // Right crimson/slate wax seal
     const sx = splitX + 98;
