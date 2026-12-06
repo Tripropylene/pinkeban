@@ -271,12 +271,14 @@ button { cursor: pointer; }
 
 @media (min-width: 640px) {
   .hero-stage {
-    height: clamp(320px, 44vh, 430px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: 430px;
     border-radius: 24px;
   }
 }
 
-/* Soft ambient backdrop fill for wide desktop screens so vertical-ish video frames gracefully */
+/* Soft ambient backdrop fill while video loads */
 .hero-ambient-bg {
   position: absolute;
   inset: -16px;
@@ -298,13 +300,6 @@ button { cursor: pointer; }
   object-fit: cover;
   object-position: center 44%;
   background: transparent;
-}
-
-@media (min-width: 640px) {
-  .hero-video {
-    object-fit: contain;
-    filter: drop-shadow(0 0 28px rgba(10, 16, 28, 0.65));
-  }
 }
 
 /* Soft edge integration & subtle warm vignette */
