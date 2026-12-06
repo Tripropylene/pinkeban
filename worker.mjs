@@ -1426,9 +1426,54 @@ async function api(request, env, url) {
   return problem('找不到这个页面。', 404);
 }
 
+async function serveAuroraVideo(request, assets) {
+  if (!assets) return new Response('Not found', { status: 404 });
+  const assetUrl = new URL('/hero-aurora.mp4', request.url);
+  const asset = await assets.fetch(new Request(assetUrl, { method: request.method, headers: request.headers }));
+  if (asset.status !== 200) return asset;
+
+  const headers = new Headers(asset.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  const range = request.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/i);
+  const validator = request.headers.get('If-Range');
+  const matchesVersion = !validator ||
+    (validator === headers.get('ETag') && !validator.startsWith('W/')) ||
+    validator === headers.get('Last-Modified');
+  if (request.method === 'HEAD' || !range || (!range[1] && !range[2]) || !matchesVersion) {
+    return new Response(asset.body, { headers });
+  }
+
+  let size = Number(headers.get('Content-Length'));
+  let bytes;
+  if (!Number.isSafeInteger(size) || size <= 0) {
+    bytes = new Uint8Array(await asset.arrayBuffer());
+    size = bytes.length;
+  }
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+  if (start > end || start >= size) {
+    if (!bytes) await asset.body?.cancel();
+    headers.set('Content-Range', `bytes */${size}`);
+    headers.set('Content-Length', '0');
+    return new Response(null, { status: 416, headers });
+  }
+
+  let body = asset.body;
+  if (bytes || start !== 0 || end !== size - 1) {
+    bytes ??= new Uint8Array(await asset.arrayBuffer());
+    body = bytes.subarray(start, end + 1);
+  }
+  headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(body, { status: 206, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/media/hero-aurora.mp4' && ['GET', 'HEAD'].includes(request.method)) {
+      return serveAuroraVideo(request, env.ASSETS);
+    }
     if (request.method === 'GET' && (url.pathname === '/everglow' || url.pathname.startsWith('/everglow/'))) {
       const name = url.pathname === '/everglow' || url.pathname === '/everglow/' ? 'index.html' : url.pathname.slice('/everglow/'.length);
       if (!Object.hasOwn(everglowFiles,name)) return new Response('Not found',{status:404});

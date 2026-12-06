@@ -181,24 +181,24 @@
     });
   }
 
-  // ===================== 2. Hero Video Controller (Random 2 Videos + Softer Volume) =====================
-  let heroReadyToPlay = false;
+  // ===================== 2. Hero Video Controller =====================
   const HERO_VIDEOS = [
-    { src: './hero.mp4', poster: './hero-poster.jpg', position: 'center 56%', orientation: 'portrait' },
-    { src: './hero-aurora.mp4', poster: './hero-aurora-poster.jpg', position: 'center center', orientation: 'landscape' },
+    { src: './hero.mp4', poster: './hero-poster.jpg', position: 'center 56%', orientation: 'portrait', fadeAtLoopBoundary: true },
+    { src: '/media/hero-aurora.mp4', poster: './hero-aurora-poster.jpg', position: 'center center', orientation: 'landscape' },
   ];
 
-  function pickRandomHeroVideo() {
-    let idx = Math.floor(Math.random() * HERO_VIDEOS.length);
-    try {
-      const prev = sessionStorage.getItem('pinke_last_hero_idx');
-      // Slightly vary on consecutive reloads while staying random across visits
-      if (prev !== null && Math.random() < 0.72) {
-        idx = (Number(prev) + 1) % HERO_VIDEOS.length;
-      }
-      sessionStorage.setItem('pinke_last_hero_idx', String(idx));
-    } catch (_) {}
-    return HERO_VIDEOS[idx] || HERO_VIDEOS[0];
+  function pickNextHeroVideo() {
+    const key = 'pinke_next_hero_index';
+    for (const storageName of ['localStorage', 'sessionStorage']) {
+      try {
+        const storage = window[storageName];
+        const storedIndex = Number(storage.getItem(key));
+        const index = Number.isInteger(storedIndex) && HERO_VIDEOS[storedIndex] ? storedIndex : 0;
+        storage.setItem(key, String((index + 1) % HERO_VIDEOS.length));
+        return HERO_VIDEOS[index];
+      } catch (_) {}
+    }
+    return HERO_VIDEOS[0];
   }
 
   function setupHeroVideo() {
@@ -211,16 +211,22 @@
     const muteBtn = byId('hero-toggle-mute');
     const playIcon = byId('hero-play-icon');
     const muteIcon = byId('hero-mute-icon');
+    const soundPreferenceKey = 'pinke_hero_sound';
+    let soundEnabled = true;
+    try {
+      soundEnabled = localStorage.getItem(soundPreferenceKey) !== 'off';
+    } catch (_) {}
+    let playAttempt = 0;
+    let userPaused = false;
+    let mediaFailed = false;
 
-    const chosen = pickRandomHeroVideo();
+    const chosen = pickNextHeroVideo();
     const heroStage = video.closest('.hero-stage');
     if (heroStage) heroStage.dataset.orientation = chosen.orientation || 'landscape';
     video.poster = chosen.poster;
-    video.src = chosen.src;
     video.style.objectPosition = chosen.position;
     video.volume = 0.42;
     if (ambientBg) ambientBg.src = chosen.poster;
-    video.load();
 
     // Live color-matched starry extension canvas behind portrait video (~12fps, ultra lightweight)
     let ambientTimer = 0;
@@ -256,93 +262,98 @@
     };
 
     const updateMuteIcon = () => {
-      const muted = video.muted;
-      muteBtn.setAttribute('aria-label', muted ? (copy.hero?.unmuteLabel || '开启声音') : (copy.hero?.muteLabel || '静音'));
-      muteIcon.innerHTML = muted
+      muteBtn.setAttribute('aria-label', soundEnabled ? (copy.hero?.muteLabel || '静音') : (copy.hero?.unmuteLabel || '开启声音'));
+      muteIcon.innerHTML = !soundEnabled
         ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="22" y1="9" x2="16" y2="15"></line><line x1="16" y1="9" x2="22" y2="15"></line>'
         : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.8 5.8a9 9 0 0 1 0 12.4"></path>';
     };
 
-    const tryAutoplay = () => {
-      if (!heroReadyToPlay) return;
-      video.muted = true;
-      updateMuteIcon();
-      const promise = video.play();
-      if (promise && typeof promise.then === 'function') {
-        promise.then(() => {
-          playOverlay.hidden = true;
-          updatePlayIcon();
-        }).catch(() => {
-          playOverlay.hidden = false;
-          updatePlayIcon();
-        });
+    const playVideo = async (withSound = soundEnabled) => {
+      if (mediaFailed) return;
+      const attempt = ++playAttempt;
+      video.muted = !withSound;
+      try {
+        await video.play();
+        if (attempt === playAttempt) playOverlay.hidden = true;
+      } catch (error) {
+        if (attempt !== playAttempt || error.name === 'AbortError') return;
+        if (withSound && error.name === 'NotAllowedError') {
+          return playVideo(false);
+        }
+        if (!mediaFailed) playOverlay.hidden = false;
       }
+      updatePlayIcon();
     };
 
     playOverlay.addEventListener('click', () => {
-      playOverlay.hidden = true;
-      video.play().then(updatePlayIcon).catch(() => {
-        playOverlay.hidden = false;
-      });
+      userPaused = false;
+      void playVideo();
     });
 
     playBtn.addEventListener('click', () => {
-      if (video.paused) {
-        playOverlay.hidden = true;
-        video.play().then(updatePlayIcon).catch(() => {
-          playOverlay.hidden = false;
-        });
-      } else {
+      userPaused = !video.paused;
+      if (userPaused) {
+        ++playAttempt;
         video.pause();
         updatePlayIcon();
+      } else {
+        void playVideo();
       }
     });
 
     muteBtn.addEventListener('click', () => {
-      video.muted = !video.muted;
-      if (!video.muted && video.paused) {
-        playOverlay.hidden = true;
-        video.play().catch(() => {});
-      }
+      soundEnabled = !soundEnabled;
+      try {
+        localStorage.setItem(soundPreferenceKey, soundEnabled ? 'on' : 'off');
+      } catch (_) {}
       updateMuteIcon();
+      if (!soundEnabled) video.muted = true;
+      if (!userPaused) void playVideo();
     });
+
+    document.addEventListener('click', event => {
+      if (!event.isTrusted || userPaused || !soundEnabled || (!video.muted && !video.paused)) return;
+      if (event.target.closest('.hero-controls, #hero-play-overlay')) return;
+      void playVideo();
+    }, { capture: true });
 
     video.addEventListener('play', () => {
       playOverlay.hidden = true;
       updatePlayIcon();
     });
-    video.addEventListener('timeupdate', () => {
-      if (!video.duration || video.paused) return;
-      const remain = video.duration - video.currentTime;
-      const dim = remain < 0.35 || video.currentTime < 0.28;
-      video.style.opacity = dim ? '0.86' : '1';
-    });
-    video.style.transition = 'opacity 0.28s ease';
+    if (chosen.fadeAtLoopBoundary) {
+      video.addEventListener('timeupdate', () => {
+        if (!video.duration || video.paused) return;
+        const remain = video.duration - video.currentTime;
+        const dim = remain < 0.35 || video.currentTime < 0.28;
+        video.style.opacity = dim ? '0.86' : '1';
+      });
+      video.style.transition = 'opacity 0.28s ease';
+    }
     video.addEventListener('pause', updatePlayIcon);
     video.addEventListener('error', () => {
       // Fallback cleanly to poster if video fails to load
+      mediaFailed = true;
       playOverlay.hidden = true;
       playBtn.hidden = true;
       muteBtn.hidden = true;
     });
 
-    document.addEventListener('WeixinJSBridgeReady', () => {
-      if (heroReadyToPlay) tryAutoplay();
-    }, false);
+    const retryAutoplay = () => {
+      if (!userPaused && video.paused && !document.hidden) void playVideo();
+    };
+    document.addEventListener('WeixinJSBridgeReady', retryAutoplay);
+    document.addEventListener('visibilitychange', retryAutoplay);
 
     updatePlayIcon();
     updateMuteIcon();
 
-    return {
-      startAfterIntro() {
-        heroReadyToPlay = true;
-        tryAutoplay();
-      },
-    };
+    video.src = chosen.src;
+    void playVideo();
   }
 
   // ===================== 3. Opening Christmas Gift Canvas Animation =====================
-  function runIntroAnimation(onComplete) {
+  function runIntroAnimation() {
     const overlay = byId('intro-overlay');
     const canvas = byId('intro-canvas');
     const skipBtn = byId('intro-skip');
@@ -362,7 +373,6 @@
       clearTimeout(safetyTimer);
       cancelAnimationFrame(rafId);
       overlay.classList.add('is-hiding');
-      onComplete();
       setTimeout(() => { overlay.hidden = true; }, 760);
     };
 
@@ -1534,8 +1544,6 @@
   setupLittlePrinceAndStardust();
   setupFooterLamp();
 
-  const heroController = setupHeroVideo();
-  runIntroAnimation(() => {
-    heroController.startAfterIntro();
-  });
+  setupHeroVideo();
+  runIntroAnimation();
 })();
