@@ -1,0 +1,1838 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#162033">
+<title>语言小班 · 查班与课表</title>
+<style>
+@font-face {
+  font-family: "FarewellWenkai";
+  src: url("/assets/timeline-wenkai.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  /* Video-matched slate-blue-grey + warm twilight cloud tones (zero purple) */
+  --sky-deep: #141d2e;
+  --sky-mid: #1e2b42;
+  --sky-slate: #2b3c58;
+  --cloud-warm: rgba(196, 152, 144, 0.16);
+  --cloud-amber: rgba(232, 184, 107, 0.12);
+
+  --glass: rgba(24, 35, 54, 0.72);
+  --glass-strong: rgba(20, 30, 47, 0.86);
+  --glass-edge: rgba(238, 214, 178, 0.19);
+  --glass-edge-soft: rgba(238, 214, 178, 0.11);
+
+  --ink: #f3ede2;
+  --ink-soft: #c9d2e0;
+  --muted: #93a2b8;
+
+  --brass: #e6b86a;
+  --brass-bright: #f6d89c;
+  --brass-deep: #b8843b;
+  --rose-wax: #9c333b;
+  --rose-wax-light: #bc4b52;
+  --rose-soft: #d99b96;
+
+  /* Real handmade cotton-rag paper for course ticket stub */
+  --paper: #f5efe4;
+  --paper-warm: #ede4d3;
+  --paper-ink: #1e2633;
+  --paper-muted: #5f6875;
+  --paper-line: rgba(45, 55, 72, 0.16);
+
+  --font-serif: "FarewellWenkai", "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  background-color: var(--sky-deep);
+  color: var(--ink);
+  font: 15px/1.68 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100svh;
+  position: relative;
+  background:
+    radial-gradient(ellipse 85% 42% at 82% 8%, rgba(232, 184, 107, 0.11), transparent 62%),
+    radial-gradient(ellipse 90% 48% at 15% 24%, var(--cloud-warm), transparent 66%),
+    radial-gradient(ellipse 80% 50% at 88% 58%, rgba(186, 146, 138, 0.12), transparent 68%),
+    radial-gradient(ellipse 95% 45% at 50% 96%, rgba(230, 184, 106, 0.09), transparent 65%),
+    linear-gradient(180deg, #151f32 0%, #1d2a41 36%, #24334d 68%, #182336 100%);
+  background-attachment: scroll;
+}
+
+/* Subtle tactile film / watercolor paper grain across the night canvas */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.045;
+  background-image:
+    radial-gradient(rgba(255, 248, 236, 0.7) 0.5px, transparent 0.5px),
+    radial-gradient(rgba(15, 22, 36, 0.8) 0.5px, transparent 0.5px);
+  background-size: 11px 11px, 17px 17px;
+  background-position: 0 0, 5px 7px;
+}
+
+/* Ambient gentle snow canvas (behind main content, above backdrop) */
+#ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.page-shell {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 720px);
+  margin-inline: auto;
+  padding: 0 14px calc(52px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .page-shell { padding: 0 22px 64px; }
+}
+
+h1, h2, h3, p { margin: 0; }
+button, input, a { font: inherit; }
+button { cursor: pointer; }
+
+/* ===================== Top Navigation & Preserved #home-menu ===================== */
+.top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 2px 8px;
+  margin-bottom: 4px;
+  background: linear-gradient(180deg, rgba(20, 29, 46, 0.92) 0%, rgba(20, 29, 46, 0.72) 78%, rgba(20, 29, 46, 0) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(246, 216, 156, 0.22), rgba(184, 132, 59, 0.14));
+  border: 1px solid rgba(246, 216, 156, 0.36);
+  color: var(--brass-bright);
+  font-size: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.25), 0 2px 10px rgba(8, 13, 24, 0.35);
+}
+
+#home-menu {
+  position: relative;
+  z-index: 25;
+}
+
+#home-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 72px;
+  height: 36px;
+  padding: 0 13px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  background: linear-gradient(180deg, rgba(40, 56, 82, 0.76), rgba(24, 35, 54, 0.84));
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.14), 0 4px 14px rgba(8, 13, 24, 0.3);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+#home-menu > summary::-webkit-details-marker { display: none; }
+#home-menu[open] > summary,
+#home-menu > summary:hover {
+  border-color: rgba(246, 216, 156, 0.45);
+  background: rgba(45, 62, 90, 0.9);
+}
+
+.menu-bars {
+  width: 13px;
+  height: 1.6px;
+  border-radius: 2px;
+  background: currentColor;
+  box-shadow: 0 -4px 0, 0 4px 0;
+  display: inline-block;
+}
+
+.home-menu-actions {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(232px, calc(100vw - 28px));
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid rgba(238, 214, 178, 0.24);
+  background: rgba(20, 30, 47, 0.95);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 18px 42px rgba(5, 9, 18, 0.56), inset 0 1px 0 rgba(255, 246, 228, 0.1);
+}
+
+.home-menu-actions > a,
+.home-menu-actions > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.16s, color 0.16s;
+}
+
+.home-menu-actions > a:hover,
+.home-menu-actions > button:hover {
+  background: rgba(230, 184, 106, 0.14);
+  color: var(--brass-bright);
+}
+
+.menu-tag {
+  font-size: 11px;
+  color: var(--brass);
+  opacity: 0.88;
+}
+
+.menu-divider {
+  height: 1px;
+  margin: 4px 10px;
+  background: rgba(238, 214, 178, 0.12);
+}
+
+/* ===================== Hero Video Section (~40% mobile height) ===================== */
+.hero-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(236px, 39svh, 355px);
+  border-radius: 20px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 58% 48%, rgba(230, 184, 106, 0.2), transparent 55%),
+    #172236;
+  border: 1px solid rgba(238, 214, 178, 0.22);
+  box-shadow:
+    0 18px 44px rgba(7, 11, 20, 0.52),
+    inset 0 1px 0 rgba(255, 248, 232, 0.18);
+  isolation: isolate;
+}
+
+@media (min-width: 640px) {
+  .hero-stage {
+    height: clamp(320px, 44vh, 430px);
+    border-radius: 24px;
+  }
+}
+
+/* Soft ambient backdrop fill for wide desktop screens so vertical-ish video frames gracefully */
+.hero-ambient-bg {
+  position: absolute;
+  inset: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 32px);
+  object-fit: cover;
+  filter: blur(22px) brightness(0.62) saturate(1.06);
+  transform: scale(1.08);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-video {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center 44%;
+  background: transparent;
+}
+
+@media (min-width: 640px) {
+  .hero-video {
+    object-fit: contain;
+    filter: drop-shadow(0 0 28px rgba(10, 16, 28, 0.65));
+  }
+}
+
+/* Soft edge integration & subtle warm vignette */
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(20, 29, 46, 0.24) 0%, transparent 22%, transparent 72%, rgba(20, 29, 46, 0.72) 100%),
+    radial-gradient(ellipse at center, transparent 58%, rgba(16, 24, 39, 0.42) 100%);
+}
+
+/* WeChat / blocked-autoplay center play button */
+.hero-play-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 38, 0.22);
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  transition: opacity 0.25s ease;
+}
+
+.hero-play-overlay[hidden] { display: none; }
+
+.hero-play-disc {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 216, 156, 0.5);
+  background: rgba(20, 30, 47, 0.76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--brass-bright);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(5, 9, 18, 0.48), 0 0 24px rgba(230, 184, 106, 0.22);
+}
+
+.hero-controls {
+  position: absolute;
+  right: 11px;
+  bottom: 11px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hero-ctrl-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 216, 156, 0.28);
+  background: rgba(18, 27, 43, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink);
+  transition: background 0.18s, border-color 0.18s, transform 0.14s;
+}
+
+.hero-ctrl-btn:hover {
+  background: rgba(30, 44, 68, 0.86);
+  border-color: rgba(246, 216, 156, 0.55);
+}
+
+.hero-ctrl-btn:active { transform: scale(0.95); }
+
+.hero-ctrl-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ===================== Class Lookup Section (Immediately Visible Above Fold) ===================== */
+.lookup-section {
+  margin-top: 14px;
+  scroll-margin-top: 66px;
+}
+
+.lookup-card {
+  position: relative;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-edge);
+  background:
+    radial-gradient(ellipse 70% 100% at 92% 0%, rgba(230, 184, 106, 0.1), transparent 65%),
+    var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 14px 36px rgba(7, 11, 20, 0.36),
+    inset 0 1px 0 rgba(255, 246, 228, 0.14);
+}
+
+.lookup-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lookup-heading h2 {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.lookup-heading span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lookup-form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.lookup-input-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+}
+
+.lookup-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 34px 10px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(238, 214, 178, 0.24);
+  background: rgba(14, 21, 35, 0.72);
+  color: var(--ink);
+  font-size: 15px;
+  outline: none;
+  box-shadow: inset 0 2px 6px rgba(5, 9, 18, 0.42);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.lookup-input::placeholder {
+  color: #8898b0;
+  font-size: 13.5px;
+}
+
+.lookup-input:focus {
+  border-color: rgba(246, 216, 156, 0.62);
+  box-shadow: inset 0 2px 6px rgba(5, 9, 18, 0.42), 0 0 0 3px rgba(230, 184, 106, 0.16);
+}
+
+.lookup-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 245, 230, 0.1);
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.lookup-clear[hidden] { display: none; }
+
+/* Brushed warm-brass primary button */
+.lookup-submit {
+  flex: 0 0 auto;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 232, 184, 0.55);
+  border-radius: 12px;
+  background: linear-gradient(155deg, #f3d28e 0%, #dca856 54%, #c28a3d 100%);
+  color: #1c160c;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 235, 0.65),
+    0 6px 18px rgba(204, 146, 63, 0.28);
+  transition: filter 0.16s, transform 0.12s;
+}
+
+.lookup-submit:hover { filter: brightness(1.06); }
+.lookup-submit:active { transform: translateY(1px); }
+.lookup-submit:disabled { opacity: 0.6; cursor: default; }
+
+.lookup-status {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.lookup-status[hidden] { display: none; }
+.lookup-status.is-error { color: #f0b1ab; }
+
+/* Duplicate nickname picker */
+.duplicate-picker {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.duplicate-hint {
+  font-size: 13px;
+  color: var(--brass-bright);
+  margin-bottom: 2px;
+}
+
+.person-pick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(238, 214, 178, 0.22);
+  background: rgba(16, 25, 41, 0.72);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 0.18s, background 0.18s;
+}
+
+.person-pick-btn:hover,
+.person-pick-btn.is-active {
+  border-color: rgba(246, 216, 156, 0.58);
+  background: rgba(34, 48, 72, 0.86);
+}
+
+.person-pick-name {
+  font-weight: 650;
+  font-size: 14.5px;
+}
+
+.person-pick-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.person-pick-badge {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 184, 106, 0.32);
+  background: rgba(230, 184, 106, 0.12);
+  color: var(--brass-bright);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ===================== Tactile Cotton-Paper Course Ticket Stub ===================== */
+.lookup-results {
+  margin-top: 14px;
+  display: grid;
+  gap: 14px;
+}
+
+.lookup-results:empty { display: none; }
+
+.ticket-wrap {
+  display: grid;
+  gap: 10px;
+}
+
+.ticket-stub {
+  position: relative;
+  border-radius: 16px;
+  padding: 16px 16px 15px;
+  color: var(--paper-ink);
+  background:
+    radial-gradient(circle at 86% 18%, rgba(217, 168, 108, 0.16), transparent 52%),
+    radial-gradient(rgba(120, 96, 68, 0.055) 0.7px, transparent 0.7px),
+    linear-gradient(168deg, #f8f3ea 0%, var(--paper) 54%, var(--paper-warm) 100%);
+  background-size: auto, 9px 9px, auto;
+  border: 1px solid rgba(255, 250, 240, 0.7);
+  box-shadow:
+    0 16px 34px rgba(6, 10, 19, 0.44),
+    0 2px 6px rgba(6, 10, 19, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(130, 104, 70, 0.16);
+  overflow: hidden;
+}
+
+/* Side semicircular ticket notches */
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sky-mid);
+  transform: translateY(-50%);
+  box-shadow: inset 0 1px 3px rgba(6, 10, 19, 0.55);
+}
+.ticket-stub::before { left: -9px; }
+.ticket-stub::after { right: -9px; }
+
+.ticket-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.ticket-main {
+  padding-right: 12px;
+  border-right: 1.5px dashed rgba(68, 56, 42, 0.22);
+  min-width: 0;
+}
+
+.ticket-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--paper-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.ticket-code {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.24;
+  color: #19212e;
+  letter-spacing: 0.01em;
+  word-break: break-word;
+}
+
+.ticket-meta {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: #3c4654;
+  font-weight: 500;
+}
+
+.ticket-schedule {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  font-size: 13px;
+  color: #273140;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-schedule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(34, 48, 70, 0.07);
+  font-weight: 600;
+}
+
+.ticket-actions {
+  margin-top: 11px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ticket-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 33px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 48, 70, 0.26);
+  background: rgba(255, 255, 255, 0.62);
+  color: #1f2937;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.ticket-save-btn:hover {
+  background: #ffffff;
+  border-color: rgba(34, 48, 70, 0.48);
+}
+
+/* Realistic 3D Crimson Wax Seal */
+.ticket-seal-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 78px;
+  padding-left: 2px;
+}
+
+.wax-seal {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 52% 48% 51% 49% / 49% 52% 48% 51%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 6px;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: #fbe9df;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 210, 200, 0.34) 0%, transparent 38%),
+    radial-gradient(circle at 50% 50%, #9b313a 0%, #83242c 62%, #671a21 100%);
+  box-shadow:
+    0 5px 12px rgba(72, 16, 22, 0.34),
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    inset 0 2px 3px rgba(255, 215, 210, 0.32),
+    inset 0 -3px 5px rgba(54, 10, 15, 0.55);
+  text-shadow: 0 1px 2px rgba(52, 10, 14, 0.72);
+  transform: rotate(-4deg);
+}
+
+.wax-seal::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 224, 214, 0.28);
+  box-shadow: inset 0 1px 2px rgba(48, 10, 14, 0.45);
+}
+
+.wax-seal.is-open {
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 240, 210, 0.35) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, #5b6d82 0%, #44556a 64%, #313f52 100%);
+  box-shadow:
+    0 5px 12px rgba(24, 34, 48, 0.32),
+    inset 0 2px 3px rgba(235, 245, 255, 0.28),
+    inset 0 -3px 5px rgba(18, 26, 38, 0.55);
+}
+
+.wax-seal.is-pending {
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 238, 204, 0.36) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, #b47c38 0%, #916025 65%, #714819 100%);
+}
+
+.ticket-count-note {
+  font-size: 11px;
+  color: var(--paper-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===================== Classmate Row of Lit Windows (一排窗户的灯) ===================== */
+.windows-panel {
+  padding: 13px 14px;
+  border-radius: 15px;
+  border: 1px solid var(--glass-edge-soft);
+  background: rgba(17, 26, 42, 0.76);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 228, 0.08);
+}
+
+.windows-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.windows-title {
+  font-size: 12.5px;
+  color: var(--brass-bright);
+  letter-spacing: 0.02em;
+}
+
+.windows-toggle-all {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(238, 214, 178, 0.22);
+  background: rgba(255, 248, 236, 0.05);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  transition: background 0.16s, color 0.16s;
+}
+
+.windows-toggle-all:hover {
+  background: rgba(230, 184, 106, 0.16);
+  color: var(--brass-bright);
+}
+
+.window-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 9px;
+  align-items: flex-start;
+}
+
+.window-lamp-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 58px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  transition: transform 0.16s ease;
+}
+
+.window-lamp-btn:hover { transform: translateY(-2px); }
+
+.window-arch {
+  position: relative;
+  width: 42px;
+  height: 52px;
+  border-radius: 21px 21px 5px 5px;
+  border: 2px solid #596982;
+  background:
+    radial-gradient(ellipse 68% 68% at 50% 58%, rgba(255, 224, 152, 0.9) 0%, rgba(230, 170, 86, 0.72) 55%, rgba(128, 86, 46, 0.55) 100%);
+  box-shadow:
+    0 0 14px rgba(238, 188, 106, 0.26),
+    inset 0 0 10px rgba(255, 244, 212, 0.5);
+  overflow: hidden;
+  transition: box-shadow 0.22s, border-color 0.22s, filter 0.22s;
+}
+
+/* Mullion window crossbars */
+.window-arch::before,
+.window-arch::after {
+  content: "";
+  position: absolute;
+  background: rgba(45, 56, 74, 0.78);
+}
+.window-arch::before {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+}
+.window-arch::after {
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 2px;
+}
+
+.window-lamp-btn.is-lit .window-arch {
+  border-color: var(--brass-bright);
+  box-shadow:
+    0 0 22px rgba(246, 206, 128, 0.65),
+    0 0 8px rgba(255, 232, 174, 0.55),
+    inset 0 0 14px rgba(255, 250, 232, 0.85);
+  filter: brightness(1.08);
+}
+
+.window-label {
+  max-width: 58px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.window-lamp-btn.is-lit .window-label {
+  color: var(--brass-bright);
+  font-weight: 600;
+}
+
+.member-cards {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.member-cards:empty { display: none; }
+
+.member-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(246, 216, 156, 0.22);
+  background: linear-gradient(135deg, rgba(35, 49, 73, 0.84), rgba(22, 32, 50, 0.88));
+  animation: card-fade 0.2s ease-out;
+}
+
+@keyframes card-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.member-info { min-width: 0; }
+
+.member-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.member-nick {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.member-en {
+  font-size: 12.5px;
+  color: var(--brass-bright);
+  opacity: 0.92;
+  word-break: break-word;
+}
+
+.member-wx {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  word-break: break-all;
+}
+
+.member-wx.is-empty {
+  color: var(--muted);
+  font-style: normal;
+}
+
+.copy-wx-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(230, 184, 106, 0.36);
+  background: rgba(230, 184, 106, 0.14);
+  color: var(--brass-bright);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.copy-wx-btn:hover {
+  background: rgba(230, 184, 106, 0.25);
+  border-color: rgba(246, 216, 156, 0.62);
+}
+
+.copy-wx-btn.is-copied {
+  background: rgba(114, 176, 134, 0.22);
+  border-color: rgba(146, 212, 168, 0.55);
+  color: #d6f5df;
+}
+
+/* ===================== Notice Letter Section ===================== */
+.notice-section {
+  margin-top: 18px;
+}
+
+.notice-card {
+  position: relative;
+  padding: 20px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-edge-soft);
+  background:
+    radial-gradient(ellipse 65% 80% at 10% 0%, rgba(196, 152, 144, 0.11), transparent 60%),
+    rgba(22, 33, 52, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(7, 11, 20, 0.28), inset 0 1px 0 rgba(255, 246, 228, 0.1);
+}
+
+.notice-card h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(21px, 5vw, 25px);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  margin-bottom: 12px;
+}
+
+.notice-body {
+  display: grid;
+  gap: 10px;
+  color: #dce2ec;
+  font-size: 14.5px;
+  line-height: 1.76;
+}
+
+/* ===================== Batch 2 & Batch 3 Sections (Default Expanded) ===================== */
+.schedule-section {
+  margin-top: 22px;
+}
+
+.section-header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 12px;
+  padding-inline: 2px;
+}
+
+.section-header h2 {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+
+.section-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.day-groups,
+.lang-groups {
+  display: grid;
+  gap: 12px;
+}
+
+.schedule-group {
+  border-radius: 17px;
+  border: 1px solid var(--glass-edge-soft);
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(7, 11, 20, 0.26), inset 0 1px 0 rgba(255, 246, 228, 0.09);
+}
+
+.schedule-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 15px;
+  border-bottom: 1px solid rgba(238, 214, 178, 0.1);
+  background: linear-gradient(90deg, rgba(230, 184, 106, 0.1), rgba(196, 152, 144, 0.05) 60%, transparent);
+}
+
+.schedule-group-title {
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  letter-spacing: 0.02em;
+}
+
+.schedule-group-count {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.class-list {
+  display: grid;
+}
+
+.class-item {
+  border-bottom: 1px solid rgba(238, 214, 178, 0.08);
+}
+
+.class-item:last-child { border-bottom: 0; }
+
+.class-row-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  transition: background 0.16s;
+}
+
+.class-row-btn:hover {
+  background: rgba(230, 184, 106, 0.07);
+}
+
+.class-row-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  min-width: 0;
+}
+
+.class-code-pill {
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.class-lang-tag {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.class-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.class-time-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-dot-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(188, 75, 82, 0.45);
+  background: rgba(156, 51, 59, 0.25);
+  color: #f6c9c5;
+}
+
+.status-dot-pill.is-open {
+  border-color: rgba(147, 162, 184, 0.36);
+  background: rgba(91, 109, 130, 0.24);
+  color: #cbd6e6;
+}
+
+.chevron-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.class-item.is-open .chevron-icon {
+  transform: rotate(180deg);
+  color: var(--brass-bright);
+}
+
+.class-roster-drawer {
+  padding: 0 13px 13px;
+}
+
+.class-roster-drawer[hidden] { display: none; }
+
+/* Batch 3 chips grid */
+.batch3-grid {
+  display: grid;
+  gap: 8px;
+  padding: 12px 13px;
+}
+
+.batch3-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.batch3-code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(238, 214, 178, 0.2);
+  background: rgba(16, 25, 41, 0.65);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+
+.batch3-code-btn:hover,
+.batch3-code-btn.is-active {
+  border-color: rgba(246, 216, 156, 0.56);
+  background: rgba(230, 184, 106, 0.16);
+  color: var(--brass-bright);
+}
+
+.batch3-code-btn .mini-count {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.batch3-drawer {
+  margin-top: 4px;
+}
+
+.batch3-drawer[hidden] { display: none; }
+
+.batch-note {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(238, 214, 178, 0.2);
+  background: rgba(19, 28, 45, 0.52);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* ===================== Footer Small Lantern & Blessing ===================== */
+.farewell-footer {
+  position: relative;
+  margin-top: 34px;
+  padding: 26px 16px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-lamp-stage {
+  position: relative;
+  width: 140px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+}
+
+#footer-fx-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -56%);
+  width: 280px;
+  height: 220px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.footer-lamp-btn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.lamp-halo {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  transform: translateX(-50%) scale(0.7);
+  background: radial-gradient(circle, rgba(255, 224, 148, 0.55) 0%, rgba(230, 172, 86, 0.22) 45%, transparent 72%);
+  opacity: 0.28;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  pointer-events: none;
+}
+
+.footer-lamp-btn.is-lit .lamp-halo {
+  opacity: 1;
+  transform: translateX(-50%) scale(1.26);
+}
+
+.lamp-svg {
+  width: 44px;
+  height: 58px;
+  filter: drop-shadow(0 6px 12px rgba(6, 10, 18, 0.5));
+  transition: filter 0.35s ease;
+}
+
+.footer-lamp-btn.is-lit .lamp-svg {
+  filter: drop-shadow(0 0 18px rgba(246, 206, 128, 0.72));
+}
+
+.lamp-flame {
+  opacity: 0.32;
+  transform-origin: 24px 36px;
+  transition: opacity 0.35s ease;
+}
+
+.footer-lamp-btn.is-lit .lamp-flame {
+  opacity: 1;
+  animation: lamp-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes lamp-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+.lamp-caption {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.footer-lamp-btn.is-lit .lamp-caption {
+  color: var(--brass-bright);
+}
+
+.footer-blessing {
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: #e6dfd3;
+  letter-spacing: 0.03em;
+  max-width: 320px;
+}
+
+/* ===================== Opening Christmas Gift Overlay ===================== */
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse 72% 48% at 50% 42%, rgba(230, 184, 106, 0.14), transparent 65%),
+    radial-gradient(ellipse 80% 55% at 22% 72%, rgba(196, 146, 142, 0.14), transparent 65%),
+    linear-gradient(180deg, #121b2b 0%, #1b283f 56%, #141d2e 100%);
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.75s;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.intro-overlay.is-hiding {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.intro-overlay[hidden] { display: none; }
+
+#intro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.intro-skip {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  z-index: 5;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 216, 156, 0.34);
+  background: rgba(18, 27, 43, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.intro-gift-stage {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-gift-stage.is-opened {
+  opacity: 0;
+  transform: scale(1.16) translateY(-10px);
+  pointer-events: none;
+}
+
+/* Tactile wax-sealed winter envelope */
+.wax-envelope {
+  position: relative;
+  width: 174px;
+  height: 122px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.55), transparent 55%),
+    linear-gradient(155deg, #f6efe2 0%, #eadec9 58%, #dfd0b8 100%);
+  box-shadow:
+    0 24px 52px rgba(4, 8, 16, 0.65),
+    0 0 38px rgba(230, 184, 106, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 248, 236, 0.72);
+  display: grid;
+  place-items: center;
+  animation: gift-float 2.4s ease-in-out infinite;
+}
+
+.wax-envelope::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background:
+    linear-gradient(148deg, transparent 49.3%, rgba(128, 102, 72, 0.16) 49.8%, rgba(255, 252, 246, 0.5) 50.4%, transparent 51%),
+    linear-gradient(32deg, transparent 49.3%, rgba(128, 102, 72, 0.16) 49.8%, rgba(255, 252, 246, 0.5) 50.4%, transparent 51%);
+  pointer-events: none;
+}
+
+/* Champagne silk ribbon across envelope */
+.wax-envelope::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 10px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, rgba(242, 206, 138, 0.85), rgba(196, 146, 74, 0.92), rgba(232, 188, 114, 0.82));
+  box-shadow: 0 2px 5px rgba(70, 46, 18, 0.22);
+}
+
+.intro-wax-seal {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%;
+  display: grid;
+  place-items: center;
+  color: #fce8dd;
+  font-size: 18px;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 214, 206, 0.4), transparent 40%),
+    radial-gradient(circle at 50% 50%, #a5343d 0%, #86222b 65%, #65171e 100%);
+  box-shadow:
+    0 6px 14px rgba(56, 12, 16, 0.45),
+    inset 0 2px 3px rgba(255, 220, 212, 0.35),
+    inset 0 -3px 5px rgba(48, 8, 12, 0.6);
+}
+
+@keyframes gift-float {
+  0%, 100% { transform: translateY(0) rotate(-0.8deg); }
+  50% { transform: translateY(-6px) rotate(0.8deg); }
+}
+
+.intro-hint {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: #efe6d8;
+  letter-spacing: 0.08em;
+  opacity: 0.9;
+}
+
+/* ===================== Little Prince Corner Companion & Drag Follower ===================== */
+.corner-prince-btn {
+  position: fixed;
+  right: 6px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 15;
+  width: 46px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  animation: prince-hop 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 6px 12px rgba(6, 10, 20, 0.55));
+}
+
+.corner-prince-btn img {
+  width: 42px;
+  height: 48px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes prince-hop {
+  0%, 72%, 100% { transform: translateY(0) rotate(0deg); }
+  80% { transform: translateY(-7px) rotate(-3deg); }
+  88% { transform: translateY(0) rotate(1deg); }
+  94% { transform: translateY(-3px) rotate(-1deg); }
+}
+
+.corner-prince-btn.is-excited {
+  animation: prince-jump 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes prince-jump {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-16px) scale(1.08) rotate(-5deg); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.touch-prince-follower {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 16;
+  width: 44px;
+  height: 48px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  filter: drop-shadow(0 0 10px rgba(246, 214, 148, 0.55));
+  will-change: transform, opacity;
+}
+
+.touch-prince-follower.is-active {
+  opacity: 0.92;
+}
+
+#stardust-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 14;
+}
+
+/* ===================== Ticket Image Export Preview Modal (WeChat Friendly) ===================== */
+.ticket-modal {
+  padding: 0;
+  border: 1px solid rgba(238, 214, 178, 0.26);
+  border-radius: 20px;
+  background: rgba(19, 28, 45, 0.96);
+  color: var(--ink);
+  width: min(92vw, 400px);
+  box-shadow: 0 24px 64px rgba(4, 8, 16, 0.72);
+}
+
+.ticket-modal::backdrop {
+  background: rgba(8, 13, 24, 0.74);
+  backdrop-filter: blur(6px);
+}
+
+.ticket-modal-body {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+
+.ticket-modal-img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  display: block;
+  box-shadow: 0 12px 28px rgba(5, 9, 18, 0.48);
+}
+
+.ticket-modal-hint {
+  font-size: 12.5px;
+  color: var(--brass-bright);
+}
+
+.ticket-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ticket-modal-actions a,
+.ticket-modal-actions button {
+  min-height: 38px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(238, 214, 178, 0.28);
+  background: rgba(255, 248, 236, 0.08);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ticket-modal-actions a.primary-dl {
+  background: linear-gradient(155deg, #f3d28e, #d7a14f);
+  border-color: rgba(255, 232, 184, 0.6);
+  color: #1c160c;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .wax-envelope,
+  .corner-prince-btn,
+  .lamp-flame {
+    animation: none !important;
+  }
+}
+
+/* CLASS_TIMELINE_CSS */
+</style>
+</head>
+<body data-page="home" data-holiday-theme>
+<canvas id="ambient-canvas" aria-hidden="true"></canvas>
+<canvas id="stardust-canvas" aria-hidden="true"></canvas>
+
+<!-- Opening Christmas Gift Animation -->
+<div id="intro-overlay" class="intro-overlay" role="dialog" aria-modal="true" aria-label="冬夜圣诞礼物开场动画">
+  <canvas id="intro-canvas" aria-hidden="true"></canvas>
+  <button id="intro-skip" class="intro-skip" type="button">跳过</button>
+  <div id="intro-gift-stage" class="intro-gift-stage">
+    <div class="wax-envelope" aria-hidden="true">
+      <div class="intro-wax-seal">✦</div>
+    </div>
+    <p id="intro-hint" class="intro-hint">轻点拆开这份冬夜礼物</p>
+  </div>
+</div>
+
+<div class="page-shell">
+  <header class="top-nav">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span id="brand-name">语言小班</span>
+    </a>
+    <details id="home-menu">
+      <summary aria-label="菜单">
+        <span class="menu-bars" aria-hidden="true"></span>
+        <span id="menu-label">菜单</span>
+      </summary>
+      <div class="home-menu-actions" id="home-menu-actions"></div>
+    </details>
+  </header>
+
+  <!-- Hero Video (Replaces original Little Prince hero; ~40% viewport height on mobile) -->
+  <section class="hero hero-stage" aria-label="冬夜小王子短片">
+    <img class="hero-ambient-bg" src="./hero-poster.jpg" alt="" aria-hidden="true">
+    <video
+      id="hero-video"
+      class="hero-video"
+      src="./hero.mp4"
+      poster="./hero-poster.jpg"
+      muted
+      loop
+      playsinline
+      webkit-playsinline="true"
+      x5-playsinline="true"
+      x5-video-player-type="h5"
+      preload="metadata"
+    ></video>
+    <div class="hero-vignette" aria-hidden="true"></div>
+    <button id="hero-play-overlay" class="hero-play-overlay" type="button" hidden aria-label="播放短片">
+      <span class="hero-play-disc">
+        <span aria-hidden="true">▶</span>
+        <span id="hero-play-text">播放短片</span>
+      </span>
+    </button>
+    <div class="hero-controls">
+      <button id="hero-toggle-play" class="hero-ctrl-btn" type="button" aria-label="暂停短片" title="暂停 / 播放">
+        <svg id="hero-play-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="9" y1="6" x2="9" y2="18"></line>
+          <line x1="15" y1="6" x2="15" y2="18"></line>
+        </svg>
+      </button>
+      <button id="hero-toggle-mute" class="hero-ctrl-btn" type="button" aria-label="开启声音" title="声音开关">
+        <svg id="hero-mute-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="22" y1="9" x2="16" y2="15"></line>
+          <line x1="16" y1="9" x2="22" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Lookup Box (Directly below hero, visible on mobile without scrolling) -->
+  <section id="lookup-section" class="lookup-section" aria-labelledby="lookup-heading">
+    <div class="lookup-card">
+      <div class="lookup-heading">
+        <h2 id="lookup-heading">查一下我的班</h2>
+        <span>无需管理码</span>
+      </div>
+      <form id="lookup-form" class="lookup-form" autocomplete="off">
+        <div class="lookup-input-wrap">
+          <input
+            id="lookup-input"
+            class="lookup-input"
+            type="search"
+            inputmode="search"
+            maxlength="80"
+            placeholder="输入微信昵称、英文名或班号（如 004-EN-04）"
+            aria-label="输入微信昵称、英文名或班号"
+          >
+          <button id="lookup-clear" class="lookup-clear" type="button" hidden aria-label="清空">×</button>
+        </div>
+        <button id="lookup-submit" class="lookup-submit" type="submit">查班</button>
+      </form>
+      <div id="lookup-status" class="lookup-status" role="status" hidden></div>
+      <div id="duplicate-picker" class="duplicate-picker" hidden></div>
+      <div id="lookup-results" class="lookup-results"></div>
+    </div>
+  </section>
+
+  <!-- Plain Notice Section -->
+  <section class="notice-section" aria-labelledby="notice-title">
+    <article class="notice-card">
+      <h1 id="notice-title"></h1>
+      <div id="notice-body" class="notice-body"></div>
+    </article>
+  </section>
+
+  <!-- Batch 2 Schedule (Default Expanded) -->
+  <section class="schedule-section" aria-labelledby="batch2-title">
+    <div class="section-header">
+      <h2 id="batch2-title"></h2>
+      <p id="batch2-sub" class="section-sub"></p>
+    </div>
+    <div id="batch2-list" class="day-groups"></div>
+    <p id="batch2-note" class="batch-note"></p>
+  </section>
+
+  <!-- Batch 3 Classes (Default Expanded) -->
+  <section class="schedule-section" aria-labelledby="batch3-title">
+    <div class="section-header">
+      <h2 id="batch3-title"></h2>
+      <p id="batch3-sub" class="section-sub"></p>
+    </div>
+    <div id="batch3-list" class="lang-groups"></div>
+  </section>
+
+  <!-- Footer Small Lamp + Short Blessing -->
+  <footer class="farewell-footer">
+    <div class="footer-lamp-stage">
+      <canvas id="footer-fx-canvas" aria-hidden="true"></canvas>
+      <button id="footer-lamp-btn" class="footer-lamp-btn" type="button" aria-pressed="false" aria-label="点亮页尾小灯">
+        <span class="lamp-halo" aria-hidden="true"></span>
+        <svg class="lamp-svg" viewBox="0 0 48 64" fill="none" aria-hidden="true">
+          <path d="M18 11C18 7.5 20.7 5 24 5C27.3 5 30 7.5 30 11" stroke="#d8ad66" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 17H34L31 11H17L14 17Z" fill="#9c733a" stroke="#e6be78" stroke-width="1.4"/>
+          <path d="M14 17L12 47H36L34 17H14Z" fill="rgba(255, 226, 164, 0.14)" stroke="#d9ae66" stroke-width="1.6"/>
+          <line x1="24" y1="17" x2="24" y2="47" stroke="rgba(217,174,102,0.45)" stroke-width="1.1"/>
+          <path class="lamp-flame" d="M24 27C26.5 31 28 33.4 28 36C28 38.4 26.2 40.2 24 40.2C21.8 40.2 20 38.4 20 36C20 33.4 21.5 31 24 27Z" fill="#ffe099"/>
+          <circle class="lamp-flame" cx="24" cy="36.2" r="2.1" fill="#fffaf0"/>
+          <rect x="10" y="47" width="28" height="4.5" rx="2" fill="#9c733a" stroke="#e6be78" stroke-width="1.3"/>
+          <rect x="13" y="51.5" width="22" height="3.5" rx="1.6" fill="#775628"/>
+        </svg>
+        <span id="footer-lamp-caption" class="lamp-caption">点亮这盏小灯</span>
+      </button>
+    </div>
+    <p id="footer-blessing" class="footer-blessing"></p>
+  </footer>
+</div>
+
+<!-- Corner Hopping Little Prince & Touch Drag Follower -->
+<button id="corner-prince-btn" class="corner-prince-btn" type="button" aria-label="点一下小王子冒出星光">
+  <img src="/assets/holiday-prince-lantern.webp" alt="">
+</button>
+<img id="touch-prince-follower" class="touch-prince-follower" src="/assets/prince-follower.webp" alt="" aria-hidden="true">
+
+<!-- Ticket Save Preview Dialog (for WeChat & iOS Safari long-press save) -->
+<dialog id="ticket-modal" class="ticket-modal" aria-label="课程票根图片">
+  <div class="ticket-modal-body">
+    <img id="ticket-modal-img" class="ticket-modal-img" alt="课程票根">
+    <p id="ticket-modal-hint" class="ticket-modal-hint"></p>
+    <div class="ticket-modal-actions">
+      <a id="ticket-modal-download" class="primary-dl" download="class-ticket.png" href="#">下载图片</a>
+      <button id="ticket-modal-close" type="button">关闭</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Preserved Original Class Timeline Dialog & Christmas Runner Easter Egg -->
+<!-- CLASS_TIMELINE_DIALOG -->
+<!-- CLASS_TIMELINE_TEMPLATES -->
+<!-- CHRISTMAS_RUNNER -->
+
+<script src="./copy.js"></script>
+<script>
+const adminPage = false;
+const lookupPage = false;
+const holidayPrinceVariants = ['sled', 'skate'];
+const timelineDialog = document.getElementById('class-timeline-modal');
+if (timelineDialog) {
+  const closeTimelineBtn = document.getElementById('close-class-timeline');
+  if (closeTimelineBtn) closeTimelineBtn.addEventListener('click', () => timelineDialog.close());
+  timelineDialog.addEventListener('click', e => { if (e.target === timelineDialog) timelineDialog.close(); });
+}
+/* CLASS_TIMELINE_MOTION */
+</script>
+<script>
+/* FAREWELL_APP_SCRIPT */
+</script>
+<script>
+/* CHRISTMAS_RUNNER_SCRIPT */
+</script>
+</body>
+</html>

@@ -947,6 +947,12 @@ async function applyLegacyChanges(db) {
 }
 
 async function api(request, env, url) {
+  if (url.pathname.startsWith('/api/farewell/')) {
+    return handleFarewellApi(request, env.DB, url);
+  }
+  if (isClosedEnrollmentRoute(url.pathname)) {
+    return problem(closedEnrollmentMessage(url.pathname), 403);
+  }
   if (url.pathname === '/api/quick-match-lookup') return quickMatchLookup(request, env.DB, url);
   const admin = Boolean(env.ADMIN_EMAIL && request.headers.get('oai-authenticated-user-id') &&
     request.headers.get('oai-authenticated-user-email')?.toLowerCase() === env.ADMIN_EMAIL.toLowerCase());
@@ -1435,9 +1441,21 @@ export default {
         'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'",
       }});
     }
+    if (request.method === 'GET' && env.ASSETS && (url.pathname === '/hero.mp4' || url.pathname === '/hero-poster.jpg' || url.pathname === '/copy.js')) {
+      const assetRes = await env.ASSETS.fetch(request);
+      if (assetRes && assetRes.status !== 404) return assetRes;
+    }
+    if (request.method === 'GET' && url.pathname === '/copy.js') {
+      return new Response(farewellCopyScript, {
+        headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' },
+      });
+    }
     if (request.method === 'GET' && Object.hasOwn(siteAssets, url.pathname)) {
+      const contentType = url.pathname.endsWith('.ttf') ? 'font/ttf'
+        : url.pathname.endsWith('.jpg') || url.pathname.endsWith('.jpeg') ? 'image/jpeg'
+        : 'image/webp';
       return new Response(Uint8Array.from(atob(siteAssets[url.pathname]), byte => byte.charCodeAt(0)), {
-        headers: { 'Content-Type': url.pathname.endsWith('.ttf') ? 'font/ttf' : 'image/webp', 'Cache-Control': 'public, max-age=86400' },
+        headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=86400' },
       });
     }
     if (url.pathname.startsWith('/api/')) {
@@ -1459,12 +1477,30 @@ export default {
     }
     if (request.method === 'GET' && ['/', '/admin', '/my-class', '/school'].includes(url.pathname)) {
       const schoolView = url.pathname === '/school' || (url.pathname === '/' && url.searchParams.get('lang') === 'ar');
-      return new Response(schoolView ? schoolPage : page, { headers: {
+      if (schoolView) {
+        return new Response(schoolPage, { headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'same-origin',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        } });
+      }
+      if (url.pathname === '/admin') {
+        return new Response(page, { headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'same-origin',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        } });
+      }
+      return new Response(farewellPage, { headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'Referrer-Policy': 'same-origin',
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       } });
     }
     return new Response('页面不存在', { status: 404 });

@@ -1,5 +1,5 @@
 import {lessons,topics} from './everglow/lessons.js';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { classTimelineDialog, classTimelineTemplates } from './class-timeline.mjs';
 import { enrollmentRules, enrollmentQuestions } from './enrollment-rules.mjs';
@@ -93,12 +93,27 @@ const page = addChristmasRunner(addClassTimeline(addPageTheme(readFileSync('page
   .replace('/* ENROLLMENT_RULES_UI */', () => readFileSync('enrollment-rules-ui.js', 'utf8'))
   .replace('<!-- ENROLLMENT_RULES -->', () => rulesMarkup)
   .replace('/* ENROLLMENT_RULES_TRANSLATIONS */', () => JSON.stringify(rulesTranslations).slice(1, -1) + ',');
+const runnerCSS = holidayThemeCSS
+  .slice(holidayThemeCSS.indexOf('.christmas-tree-link[hidden]'))
+  .replaceAll('#32205355', '#10192b66')
+  .replaceAll('#352c46f0', '#182336f0');
+const farewellCopyScript = readFileSync('copy.js', 'utf8');
+const farewellPage = addChristmasRunner(
+  addClassTimeline(readFileSync('farewell.html', 'utf8'), ['zh'], '关闭')
+)
+  .replace('</style>', () => runnerCSS + '\n</style>')
+  .replace('/* FAREWELL_APP_SCRIPT */', () => readFileSync('farewell.js', 'utf8'));
+const farewellApi = readFileSync('farewell-api.mjs', 'utf8');
+
 const officialGroups = readFileSync('official-groups.mjs', 'utf8');
 const cardArt = readFileSync('card-art.mjs', 'utf8');
 const siteAssets = Object.fromEntries(readdirSync('assets')
-  .filter(name => /^(?:storybook-(?:hero|holiday-aurora(?:-mobile)?(?:-motion)?)|holiday-(?:class-art-soft|sleigh-painted|prince-(?:sled|skate))|winter-postcard-(?:[1-9]|[12][0-9]|30)|winter-panorama-[a-z]+|winter-starlight-(?:paris|village|coast|santa)|winter-scene-(?:fir|fox|lantern|moon|prince|rose)|magic-scene-(?:english|french|spanish|arabic|ielts|prince)|class-timeline-(?:zh|en)|class-toys|prince-play-[a-z]+|class-illustrations|prince-follower(?:-[a-z]+)?|timeline-(?:feather|drops|letter-garden|prince-portrait|pose-[1-9]|margin-(?:drop|stars|flowers|boat|petals|bird|leaves|feather)))\.webp$/.test(name) || /^timeline-(?:wenkai|longcang|allura|dancing-script|naskh)\.ttf$/.test(name))
+  .filter(name => /^(?:storybook-(?:hero|holiday-aurora(?:-mobile)?(?:-motion)?)|holiday-(?:class-art-soft|sleigh-painted|prince-(?:sled|skate|lantern))|winter-postcard-(?:[1-9]|[12][0-9]|30)|winter-panorama-[a-z]+|winter-starlight-(?:paris|village|coast|santa)|winter-scene-(?:fir|fox|lantern|moon|prince|rose)|magic-scene-(?:english|french|spanish|arabic|ielts|prince)|class-timeline-(?:zh|en)|class-toys|prince-play-[a-z]+|class-illustrations|prince-follower(?:-[a-z]+)?|timeline-(?:feather|drops|letter-garden|prince-portrait|pose-[1-9]|margin-(?:drop|stars|flowers|boat|petals|bird|leaves|feather)))\.webp$/.test(name) || /^timeline-(?:wenkai|longcang|allura|dancing-script|naskh)\.ttf$/.test(name))
   .filter(name => holidayThemeEnabled || !/holiday|magic-/.test(name))
   .map(name => ['/assets/' + name, readFileSync('assets/' + name).toString('base64')]));
+if (existsSync('hero-poster.jpg')) {
+  siteAssets['/hero-poster.jpg'] = readFileSync('hero-poster.jpg').toString('base64');
+}
 const worker = readFileSync('worker.mjs', 'utf8');
 const profiles = readFileSync('profiles.mjs', 'utf8');
 const profileImport = readFileSync('profile-import.mjs', 'utf8');
@@ -138,12 +153,19 @@ everglowFiles['question-index.json'] = JSON.stringify({topics,groups});
 delete everglowFiles['lessons.js'];
 delete everglowFiles['lesson-extra.js'];
 mkdirSync('dist/server', { recursive: true });
+mkdirSync('dist/client', { recursive: true });
+for (const staticFile of ['hero.mp4', 'hero-poster.jpg', 'copy.js']) {
+  if (existsSync(staticFile)) copyFileSync(staticFile, 'dist/client/' + staticFile);
+}
 writeFileSync('dist/server/index.js',
   'const page = ' + JSON.stringify(page) + ';\n' +
+  'const farewellPage = ' + JSON.stringify(farewellPage) + ';\n' +
+  'const farewellCopyScript = ' + JSON.stringify(farewellCopyScript) + ';\n' +
   'const christmasTree = ' + JSON.stringify(christmasTree) + ';\n' +
   'const schoolPage = ' + JSON.stringify(schoolPage) + ';\n' +
   'const everglowFiles = ' + JSON.stringify(everglowFiles) + ';\n' +
   'const siteAssets = ' + JSON.stringify(siteAssets) + ';\n' +
   'const enrollmentQuestionBank = ' + JSON.stringify(enrollmentQuestions) + ';\n' +
   officialGroups + '\n' + cardArt + '\n' + profiles + '\n' + profileImport + '\n' + enrollmentConsent + '\n' +
+  farewellApi + '\n' +
   ['roster-holidays.mjs','roster-xlsx.mjs','roster-export.mjs'].map(name => readFileSync(name,'utf8')).join('\n') + '\n' + worker);
