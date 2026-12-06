@@ -282,6 +282,13 @@
       playOverlay.hidden = true;
       updatePlayIcon();
     });
+    video.addEventListener('timeupdate', () => {
+      if (!video.duration || video.paused) return;
+      const remain = video.duration - video.currentTime;
+      const dim = remain < 0.35 || video.currentTime < 0.28;
+      video.style.opacity = dim ? '0.86' : '1';
+    });
+    video.style.transition = 'opacity 0.28s ease';
     video.addEventListener('pause', updatePlayIcon);
     video.addEventListener('error', () => {
       // Fallback cleanly to poster if video fails to load
